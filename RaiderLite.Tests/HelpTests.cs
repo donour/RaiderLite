@@ -11,7 +11,7 @@ public class HelpTests
     public static TheoryData<string> AppLinks => new()
     {
         "overview", "keyboard-shortcuts", "tunes", "table-list", "graphs", "editing",
-        "settings", "table-windows#switches", "table-windows#single-values",
+        "settings", "table-windows#switches", "table-windows#single-values", "table-windows#sections",
         "definitions#the-definition-manager", "definitions#no-match", "rescale-axis#the-dialog",
         "tunes#new-car", "tunes#new-revisions", "tunes#revision-commands",
         "table-list#table-properties", "images#properties", "images#set-crc", "comparing#compare-images",

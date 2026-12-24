@@ -41,13 +41,13 @@ the same are grey (see [Comparing](comparing)). You can change every colour in
 
 | Menu | Commands |
 |---|---|
-| **Table** | Table Properties, Close. |
+| **Table** | Table Properties, Open Section, Close. |
 | **Edit** | Undo, Redo, Undo Selected Changes, Undo All Changes, Set Revert Point, Copy Selection, Copy Table, Paste, the three Interpolate commands, Rescale Axis and Select All Data. See [Editing values](editing). |
 | **Compare** | Compares the table with its original values or with the same table in another image. See [Comparing](comparing). |
 | **View** | Graph (Ctrl+G), and Fit Window to Table. |
 
 A single-value window has no menu bar. Right-click it for Undo, Redo, Revert to Original, Set
-Revert Point, Copy Value, Table Properties and Close.
+Revert Point, Copy Value, Table Properties, Open Section and Close.
 
 ## Single values
 
@@ -69,13 +69,44 @@ matches)" is added.
 Some ordinary tables also have **presets**: named sets of values listed below the grid. Click a
 preset to apply it.
 
+## Editing a whole section {#sections}
+
+A section window shows every table of a category on one page, so you can edit them without
+opening each one. To open it, do one of these:
+
+- In the table list, select a category and press **Enter**, or right-click it and choose **Open
+  Section**.
+- In a table window, press **Ctrl+E** or choose **Table > Open Section**.
+
+Single values and switches come first, in columns, then curves, then maps. Tables of a
+sub-category have headings of their own. Names are shown without the category's name when they
+all start with it; hover over a name to see all of it, with the table's address and description.
+
+- Click a value, or a cell of a curve or map, and type to change it. **Enter** sets it and moves
+  down. **Tab** goes to the next value, and the arrow keys move from table to table.
+- Click a switch to choose its state. With the keyboard, press **Enter** or **F4** on it.
+- The selection can span tables: drag or **Shift+click** down a list of single values, or
+  **Ctrl+click** cells anywhere. An edit then changes all of them, as one undo step. The coarse
+  and fine steps are each table's own.
+- Click a curve's or map's name to select its data. Double-click any name to open that table's
+  own window; both windows show the same values.
+- Click the units or an axis name to choose another scaling.
+- Click a heading to close or open its group. The box at the top (**Ctrl+F**) shows only the
+  tables whose names contain what you type. Tables that are hidden are never edited.
+- **Changes** on the ribbon shows how far each value is from its original.
+- Right-click a table for its properties, scalings and presets, and to copy, paste or revert.
+
+The window fills the table area. Double-click its title bar to make it smaller, and again to
+fill the area. [Graphs](graphs) and [comparing](comparing) with another image are only in table
+windows.
+
 ## Arranging windows
 
 - Double-click a table window's title bar, or choose **View > Fit Window to Table**, to size the
   window to its table.
-- **Esc** closes the active table window.
-- The **Window** menu arranges every open table window. Each layout starts from each table's
-  fitted size:
+- **Esc** closes the active window.
+- The **Window** menu arranges every open table window (section windows stay behind them). Each
+  layout starts from each table's fitted size:
 
 | Command | Layout |
 |---|---|
@@ -83,6 +114,6 @@ preset to apply it.
 | **Tile Side by Side** | One column per table, each as wide as its table needs. |
 | **Tile Stacked** | One row per table, each as tall as its table needs. |
 | **Cascade** | Overlapping windows, each at its own size. |
-| **Close All Tables** | Closes every table window. |
+| **Close All Tables** | Closes every table and section window. |
 
 The **Window** menu also lists the open table windows, so you can switch to one.

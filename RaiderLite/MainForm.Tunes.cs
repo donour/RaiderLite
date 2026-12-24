@@ -87,6 +87,9 @@ public sealed partial class MainForm
         var car = parent.Car;
         var parentRom = RomOf(parent);
 
+        if (parentRom != null)
+            CommitTyping(parentRom);
+
         // The unsaved image of the parent and the rom it came from, when they go into the new revision.
         (byte[] Image, Rom From)? carried = null;
         if (parentRom is { IsDirty: true })
@@ -143,6 +146,8 @@ public sealed partial class MainForm
         // Carry on in the new revision where the old one was open: same tables, same places
         // (closing them stores their positions, which the new ones reopen at).
         var tables = parentRom == null ? [] : _openTables.Values.Where(f => f.Rom == parentRom).Select(f => f.Table.Name).ToList();
+        var sections = parentRom == null ? [] : _openSections.Values.Where(f => f.Rom == parentRom)
+            .Select(f => (f.Path, Tables: f.Tables.Select(t => t.Name).ToList(), f.Filter)).ToList();
         if (parentRom != null)
         {
             parentRom.IsDirty = false;
@@ -152,6 +157,8 @@ public sealed partial class MainForm
         _tunesPanel.OnRevisionAdded(revision);
         if (await OpenRevisionAsync(revision, showTables: true) is { } rom)
         {
+            foreach (var section in sections)
+                OpenSection(rom, section.Path, [.. section.Tables.Select(rom.GetTable).OfType<Table>()]).Filter = section.Filter;
             foreach (var name in tables)
             {
                 if (rom.GetTable(name) is { } table)
@@ -200,8 +207,8 @@ public sealed partial class MainForm
         {
             rom.FilePath = revision.ImagePath;
             UpdateRomNode(rom);
-            foreach (var form in _openTables.Values.Where(f => f.Rom == rom))
-                form.Text = $"{form.Table.Name} - {ImageName(rom)}";
+            foreach (var form in Editors.Where(f => f.Rom == rom))
+                form.UpdateCaption();
         }
         UpdateTitle();
     }

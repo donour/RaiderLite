@@ -20,6 +20,7 @@
 | Ctrl+Y or Ctrl+Shift+Z | Redo |
 | Ctrl+A | Select every cell (click the top-left corner of a map for the data only) |
 | Ctrl+G | Show or hide the graph (curves and maps) |
+| Ctrl+E | Open the table's section |
 | Esc | Close the table window |
 
 ## In a single-value window
@@ -32,6 +33,24 @@
 | Ctrl+M | Multiply by the ribbon's **Multiply** factor |
 | Ctrl+Z / Ctrl+Y | Undo / redo (while typing, Ctrl+Z undoes the typing) |
 
+## In a section window
+
+The keys for tables above work here too, except Ctrl+G. In addition:
+
+| Keys | Action |
+|---|---|
+| Type a number, or F2 | Change the value. **Enter** sets the selected cells and, if only one is selected, moves down. **Ctrl+Enter** multiplies them by it. **Tab**, **Up** and **Down** set it and move. **Esc** cancels. |
+| Arrow keys | Move from cell to cell, and on to the next table (with Shift, extend the selection) |
+| Tab / Shift+Tab | Next / previous value |
+| Home / End | Start / end of the row |
+| Ctrl+Home / Ctrl+End | First / last table |
+| Page Up / Page Down | Up / down by a window |
+| Enter, Space, F4 or Alt+Down (on a switch) | Choose its state |
+| Ctrl+A | Select every cell of the curve or map, or every single value in the list |
+| Shift+F10 | The table's menu |
+| Ctrl+F | Filter the section's tables |
+| Esc | Leave the filter box, or close the window |
+
 ## In the main window
 
 | Keys | Action |
@@ -41,7 +60,8 @@
 | Ctrl+Shift+S | Save the image under a new name |
 | Ctrl+Shift+N | New revision |
 | Ctrl+F | Filter the tables |
-| Enter (in the table list) | Open the selected table |
+| Ctrl+E | Open the selected category, or the selected table's, in one window |
+| Enter (in the table list) | Open the selected table, or the selected category in one window |
 | Enter (in the timeline) | Open the selected revision |
 | Delete (in the timeline) | Delete the selected revisions |
 | Esc (in a filter box) | Clear the filter |

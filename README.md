@@ -24,6 +24,9 @@ logger.
 - **Editing:** type a value, increment/decrement by fine or coarse steps, multiply by a factor, interpolate
   (along the axis values), copy and paste (RomRaider's formats and spreadsheet blocks), undo/redo
   and revert. Values snap to what the storage can actually hold, so what you see is what is saved.
+- **Section view:** open every table of a category on one dense page (single values, switches,
+  curves and maps) and edit them there, across tables if you like, or open each table in its own
+  window.
 - **Rescale Axis:** give one axis of a curve or map new breakpoints (stretch, even spacing or typed
   values) and the data is resampled so lookups stay the same; the table's range can be widened
   without changing how the engine runs today.

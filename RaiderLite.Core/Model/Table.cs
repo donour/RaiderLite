@@ -364,6 +364,29 @@ public abstract class Table
 
     public bool HasSelection => AllCells.Any(c => c.IsSelected);
 
+    /// <summary>
+    /// Runs <paramref name="action"/> with just <paramref name="cells"/> of this table selected, then
+    /// puts the selection back. A view with a selection of its own uses it, so that it doesn't
+    /// change which cells the table's own window edits.
+    /// </summary>
+    public void WithSelection(IEnumerable<DataCell> cells, Action<Table> action)
+    {
+        var before = SelectedCells.ToList();
+        ClearSelection();
+        foreach (var cell in cells)
+            cell.IsSelected = true;
+        try
+        {
+            action(this);
+        }
+        finally
+        {
+            ClearSelection();
+            foreach (var cell in before)
+                cell.IsSelected = true;
+        }
+    }
+
     public virtual void SetRealValue(string realValue)
     {
         foreach (var cell in DataCells.Where(c => c.IsSelected).ToList())

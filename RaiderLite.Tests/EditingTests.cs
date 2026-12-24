@@ -47,6 +47,40 @@ public class EditingTests
     }
 
     [Fact]
+    public void WithSelectionEditsItsCellsAndPutsTheSelectionBack()
+    {
+        var rom = Load();
+        var original = (byte[])rom.Binary.Clone();
+        var curve = (Table2D)rom.GetTable("Curve")!;
+        var map = (Table3D)rom.GetTable("Map")!;
+        // What the tables' own windows have selected.
+        curve.Cells[0].IsSelected = true;
+        curve.Axis.Cells[1].IsSelected = true;
+
+        using (rom.History.Begin("Set value"))
+        {
+            curve.WithSelection([curve.Cells[2]], t => t.SetRealValue("7"));
+            map.WithSelection([map.Data3D[1, 0], map.XAxis.Cells[0]], t => t.SetRealValue("9"));
+        }
+        Assert.Equal(7, curve.Cells[2].RealValue);
+        Assert.Equal(9, map.Data3D[1, 0].BinValue);
+        Assert.Equal(9, map.XAxis.Cells[0].BinValue);
+        Assert.False(curve.Cells[0].IsChanged);
+        Assert.False(curve.Axis.Cells[1].IsChanged);
+        Assert.Equal([curve.Cells[0], curve.Axis.Cells[1]], curve.SelectedCells);
+        Assert.False(map.HasSelection);
+
+        rom.History.Undo();
+        Assert.Equal(original, rom.Binary);
+        Assert.False(rom.History.CanUndo);
+
+        // Also when the edit is refused.
+        rom.ReadOnlyReason = "locked revision";
+        Assert.Throws<ImageReadOnlyException>(() => curve.WithSelection([curve.Cells[2]], t => t.SetRealValue("7")));
+        Assert.Equal([curve.Cells[0], curve.Axis.Cells[1]], curve.SelectedCells);
+    }
+
+    [Fact]
     public void IncrementAlwaysMovesAtLeastOneStep()
     {
         var rom = Load();

@@ -7,6 +7,10 @@ in each category.
 
 - Click a table to open its window, and click it again to close it. **Enter** opens the selected
   table. You can make this a double-click instead in [Settings](settings).
+- To see and edit every table of a category in one window, select the category and press
+  **Enter**, or right-click it and choose **Open Section** (see
+  [Editing a whole section](table-windows#sections)). This works on the folders inside a category
+  too. If the list is filtered, the window starts with the same filter.
 - A table shown in **bold** has changed since the image was opened. An image with unsaved
   changes has a `*` before its name.
 - The icon beside a table shows its kind: a single value, a row of values (an array or a curve),
@@ -20,7 +24,7 @@ in each category.
   the number, with **View > Group Large Categories** and in [Settings](settings). The definition
   isn't changed.
 - Right-click an image for Save, Save As, Close, Properties and the tune library commands.
-  Right-click a table to open it or see its properties.
+  Right-click a table to open it, open its section or see its properties.
 
 ## Filtering
 
@@ -37,6 +41,7 @@ press **Ctrl+F** to go there first. **Esc** clears the filter, and **Down** move
 | **Group Large Categories** | Splits categories with many tables into folders by table name (see above). |
 | **Expand All** / **Collapse All** | Opens or closes every category. |
 | **Find Table** (Ctrl+F) | Moves to the filter box. |
+| **Open Section** (Ctrl+E) | Opens the category selected in the list, or the active table's, in one window. |
 | **Tunes** / **Tables** | Switches the left panel's tab. |
 
 ## Table properties

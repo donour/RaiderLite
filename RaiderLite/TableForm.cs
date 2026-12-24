@@ -5,7 +5,7 @@ using RaiderLite.Plotting;
 namespace RaiderLite;
 
 /// <summary>MDI child window that shows and edits one table.</summary>
-public sealed class TableForm : Form
+public sealed class TableForm : TableEditorForm
 {
     private readonly MainForm _main;
     private readonly TableGrid? _grid;
@@ -46,19 +46,18 @@ public sealed class TableForm : Form
     private Table? _comparedTable;
     private bool _refreshPending;
 
-    public TableForm(MainForm main, Table table)
+    public TableForm(MainForm main, Table table) : base(main)
     {
         _main = main;
         Table = table;
         _content = new ContentPanel(LayoutContent);
         // No layout passes while the window is being filled.
         _content.SuspendLayout();
-        Text = $"{table.Name} - {(table.Rom is { } rom ? main.ImageName(rom) : "")}";
         ShowIcon = false;
         KeyPreview = false;
         // Maximized MDI children hide their caption, and with their own (unmerged) menu bar the
         // restore button has nowhere to go. Table windows fit their table instead: double-click
-        // the title bar (see WndProc).
+        // the title bar.
         MaximizeBox = false;
         Font = UiFonts.Regular;
         BackColor = SystemColors.Window;
@@ -73,12 +72,13 @@ public sealed class TableForm : Form
             _scalar.ContextMenuStrip = ContextMenuStrip;
             // A small fixed tool window: caption with the table name and a close button.
             FormBorderStyle = FormBorderStyle.FixedToolWindow;
-            Text = table.Name;
+            UpdateCaption();
             table.DataChanged += OnTableDataChanged;
             table.ScaleChanged += OnScaleChanged;
             return;
         }
 
+        UpdateCaption();
         var menu = BuildMenu();
         if (!isSwitch)
         {
@@ -147,8 +147,23 @@ public sealed class TableForm : Form
 
     public Table Table { get; }
 
+    public override Rom? Rom => Table.Rom;
+
+    public override Table ActiveTable => Table;
+
+    public override (GridCell Cell, int Column, int Row) CursorCell =>
+        _grid == null ? (Table.Shape == TableShape.Scalar ? new GridCell(CellRole.Data, Table.DataCells.First()) : default, 0, 0)
+        : _grid.CurrentCell is { } current ? (_grid.CurrentGridCell, current.ColumnIndex, current.RowIndex)
+        : default;
+
+    public override IReadOnlyCollection<DataCell> EditedCells => [.. Table.SelectedCells];
+
+    // A single value's window is a small tool window: just the table's name fits.
+    public override void UpdateCaption() =>
+        Text = _scalar != null || Rom == null ? Table.Name : $"{Table.Name} - {_main.ImageName(Rom)}";
+
     /// <summary>The help page for F1: about the graph, a switch, a single value or editing.</summary>
-    public string HelpTopic => _graph?.ContainsFocus == true ? "graphs"
+    public override string HelpTopic => _graph?.ContainsFocus == true ? "graphs"
         : Table is TableSwitch ? "table-windows#switches"
         : _scalar != null ? "table-windows#single-values"
         : "editing";
@@ -172,7 +187,13 @@ public sealed class TableForm : Form
         return base.ProcessCmdKey(ref msg, keyData);
     }
 
-    public TableGrid? Grid => _grid;
+    public override bool HasGrid => _grid != null;
+
+    public override void FocusCells() => _grid?.Focus();
+
+    public override void SelectAllData() => _grid?.SelectAllData();
+
+    public override void CommitTyping() => _scalar?.Commit();
 
     /// <summary>Right-click menu of the compact scalar window (it has no menu bar).</summary>
     private ContextMenuStrip BuildScalarMenu()
@@ -185,23 +206,22 @@ public sealed class TableForm : Form
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("&Copy Value", null, (_, _) => SetClipboard(ValueFormatter.ToClipboardString(Table.DataCells.First().RealValue)));
         menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("Open &Section", null, (_, _) => _main.OpenSection(Table));
         menu.Items.Add("Table &Properties...", null, (_, _) => _main.ShowTableProperties(Table));
         menu.Items.Add("&Close", null, (_, _) => Close());
         return menu;
     }
 
-    public Rom? Rom => Table.Rom;
+    public override bool ShowingChanges => ReferenceEquals(_comparedTable, Table);
 
-    /// <summary>Whether cells show their change from the original values.</summary>
-    public bool ShowingChanges => ReferenceEquals(_comparedTable, Table);
-
-    public void ToggleShowChanges() => SetCompare(ShowingChanges ? null : Table);
+    public override void ToggleShowChanges() => SetCompare(ShowingChanges ? null : Table);
 
     private MenuStrip BuildMenu()
     {
         var menu = new MenuStrip { AllowMerge = false, Dock = DockStyle.Top, RenderMode = ToolStripRenderMode.System };
 
         var tableMenu = new ToolStripMenuItem("&Table");
+        tableMenu.DropDownItems.Add("Open &Section", null, (_, _) => _main.OpenSection(Table));
         tableMenu.DropDownItems.Add("Table &Properties...", null, (_, _) => _main.ShowTableProperties(Table));
         tableMenu.DropDownItems.Add(new ToolStripSeparator());
         tableMenu.DropDownItems.Add("&Close", null, (_, _) => Close());
@@ -414,9 +434,9 @@ public sealed class TableForm : Form
     // ----- graph -----
 
     /// <summary>Curves and maps have graphs; scalars and switches don't.</summary>
-    public bool GraphAvailable => _grid != null && GraphData.CanGraph(Table);
+    public override bool GraphAvailable => _grid != null && GraphData.CanGraph(Table);
 
-    public bool GraphVisible => _graphVisible;
+    public override bool GraphVisible => _graphVisible;
 
     /// <summary>
     /// Where the graph goes in a content area of <paramref name="w"/> × <paramref name="h"/>.
@@ -451,7 +471,7 @@ public sealed class TableForm : Form
         }
     }
 
-    public void ToggleGraph() => ShowGraph(!_graphVisible, resize: true);
+    public override void ToggleGraph() => ShowGraph(!_graphVisible, resize: true);
 
     private void ShowGraph(bool show, bool resize)
     {
@@ -674,26 +694,17 @@ public sealed class TableForm : Form
             button.Margin = new Padding(6, 1, 3, 1);
             var tip = bitwise ? $"Bit {((TableBitwiseSwitch)Table).Bits[entry.DataCellOffset]}" : $"Data: {entry.DataText}";
             _tips.SetToolTip(button, tip);
-            button.Click += (_, _) => OnPresetClicked(button, entry);
+            button.Click += (_, _) =>
+            {
+                TogglePreset(Table, entry);
+                UpdatePresetButtons();
+            };
             _presetButtons.Add((button, entry));
             _presetPanel.Controls.Add(button);
         }
 
         if (_rawBytesLabel != null)
             _presetPanel.Controls.Add(_rawBytesLabel);
-    }
-
-    private void OnPresetClicked(ButtonBase button, PresetEntry entry)
-    {
-        bool isChecked = button is CheckBox cb ? cb.Checked : ((RadioButton)button).Checked;
-        RunEdit(entry.IsBitMask && isChecked ? $"Clear {entry.Name}" : $"Set {entry.Name}", t =>
-        {
-            if (!isChecked)
-                PresetManager.Apply(t, entry);
-            else if (entry.IsBitMask)
-                PresetManager.Clear(t, entry);
-        });
-        UpdatePresetButtons();
     }
 
     private void UpdatePresetButtons()
@@ -768,12 +779,6 @@ public sealed class TableForm : Form
             _main.Toolbar.Bind(this);
     }
 
-    protected override void OnActivated(EventArgs e)
-    {
-        base.OnActivated(e);
-        _main.OnTableActivated(this);
-    }
-
     /// <summary>Bounds to open at (the table's remembered window), or null to fit the table.</summary>
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     public Rectangle? InitialBounds { get; set; }
@@ -810,23 +815,8 @@ public sealed class TableForm : Form
         }
     }
 
-    private const int WM_NCLBUTTONDBLCLK = 0x00A3;
-    private const int HTCAPTION = 2;
-
-    protected override void WndProc(ref Message m)
-    {
-        // Double-clicking the title bar toggles between fitting the table and the previous size,
-        // in place of maximize/restore.
-        if (m.Msg == WM_NCLBUTTONDBLCLK && m.WParam == HTCAPTION)
-        {
-            ToggleFit();
-            return;
-        }
-        base.WndProc(ref m);
-    }
-
     /// <summary>Fits the window to its table, or returns to the size and place it had before.</summary>
-    public void ToggleFit()
+    public override void ToggleFit()
     {
         if (WindowState != FormWindowState.Normal)
         {
@@ -853,23 +843,6 @@ public sealed class TableForm : Form
             _boundsBeforeFit = before;
             _fittedBounds = Bounds;
         }
-    }
-
-    /// <summary>Moves (and if necessary shrinks) the window so it lies inside the editor area.</summary>
-    public void KeepInView()
-    {
-        if (WindowState != FormWindowState.Normal)
-            return;
-        var area = _main.MdiClientArea;
-        if (area.Width <= 0 || area.Height <= 0)
-            return;
-        int w = Math.Max(MinimumSize.Width, Math.Min(Width, area.Width));
-        int h = Math.Max(MinimumSize.Height, Math.Min(Height, area.Height));
-        int x = Math.Max(0, Math.Min(Left, area.Width - w));
-        int y = Math.Max(0, Math.Min(Top, area.Height - h));
-        var target = new Rectangle(x, y, w, h);
-        if (target != Bounds)
-            Bounds = target;
     }
 
     protected override void OnShown(EventArgs e)
@@ -909,172 +882,11 @@ public sealed class TableForm : Form
 
     // ----- editing -----
 
-    /// <summary>Runs an edit on this table as one undo step, reporting user level / lock problems.</summary>
-    public void RunEdit(string name, Action<Table> action)
-    {
-        if (Table.Locked)
-        {
-            _main.SetStatus($"{Table.Name} is locked.");
-            return;
-        }
-        int rejectedBefore = Table.Rom?.RejectedWrites ?? 0;
-        try
-        {
-            using (Table.Rom?.History.Begin(name))
-                action(Table);
-            int rejected = (Table.Rom?.RejectedWrites ?? 0) - rejectedBefore;
-            if (rejected > 0)
-                _main.SetStatus($"{name}: {rejected} cell{(rejected == 1 ? " was" : "s were")} left unchanged; " +
-                                "the definition's scaling gives no valid raw value for that input.");
-        }
-        catch (UserLevelException ex)
-        {
-            var hint = ex.Level > CoreSettings.Current.UserLevel ? "\nChange the user level in View > User Level." : "";
-            MessageBox.Show(this, ex.Message + hint, "Table not modified",
-                MessageBoxButtons.OK, MessageBoxIcon.Information);
-        }
-        catch (ImageReadOnlyException)
-        {
-            // A locked revision: nothing was written; offer a new revision to make the change in.
-            _main.OnEditBlocked(Table.Rom);
-        }
-    }
+    public override void RunEdit(string name, Action<Table> action) => EditTables(name, [Table], action);
 
-    public void RunCommand(GridCommand command)
-    {
-        var toolbar = _main.Toolbar;
-        switch (command)
-        {
-            case GridCommand.IncrementCoarse:
-                RunEdit("Increment", t => t.Increment(toolbar.CoarseIncrement));
-                break;
-            case GridCommand.DecrementCoarse:
-                RunEdit("Decrement", t => t.Increment(-toolbar.CoarseIncrement));
-                break;
-            case GridCommand.IncrementFine:
-                RunEdit("Increment", t => t.Increment(toolbar.FineIncrement));
-                break;
-            case GridCommand.DecrementFine:
-                RunEdit("Decrement", t => t.Increment(-toolbar.FineIncrement));
-                break;
-            case GridCommand.Multiply:
-                Multiply(toolbar.ValueText);
-                break;
-            case GridCommand.MultiplyByFactor:
-                Multiply(toolbar.FactorText);
-                break;
-            case GridCommand.Copy:
-                CopySelection();
-                break;
-            case GridCommand.Paste:
-                Paste();
-                break;
-            case GridCommand.Interpolate:
-                RunEdit("Interpolate", t => t.Interpolate());
-                break;
-            case GridCommand.VerticalInterpolate:
-                RunEdit("Vertical interpolate", t => t.VerticalInterpolate());
-                break;
-            case GridCommand.HorizontalInterpolate:
-                RunEdit("Horizontal interpolate", t => t.HorizontalInterpolate());
-                break;
-            case GridCommand.Undo:
-                _main.Undo(Rom);
-                break;
-            case GridCommand.Redo:
-                _main.Redo(Rom);
-                break;
-        }
-    }
+    protected override string? SelectionText() => TableClipboard.CopySelection(Table);
 
-    /// <summary>Whether the table has an axis stored in the image (curves and maps without label axes).</summary>
-    public bool CanRescaleAxis => Table is Table2D or Table3D && Table.Axes.Any(a => !a.IsStaticDataTable);
-
-    /// <summary>Rescales one axis and resamples the data along it (one undo step).</summary>
-    public void RescaleAxis()
-    {
-        if (!CanRescaleAxis)
-            return;
-        // Start with the axis the cursor is on, if any.
-        var initial = (_grid?.CurrentGridCell.Role, Table) switch
-        {
-            (CellRole.YAxis, Table3D t3) => t3.YAxis,
-            (_, Table3D t3) => t3.XAxis,
-            (_, Table2D t2) => t2.Axis,
-            _ => null,
-        };
-        using var dialog = new RescaleAxisForm(Table, initial);
-        if (dialog.ShowDialog(this) != DialogResult.OK || dialog.Plan is not { CanApply: true } plan)
-            return;
-        try
-        {
-            RunEdit("Rescale axis", _ => plan.Apply());
-        }
-        catch (InvalidOperationException ex)
-        {
-            MessageBox.Show(this, ex.Message, "Axis not rescaled", MessageBoxButtons.OK, MessageBoxIcon.Information);
-            return;
-        }
-        var scale = Table.CurrentScale;
-        _main.SetStatus(plan.MaxChange == 0
-            ? $"Rescaled the axis of {Table.Name}; lookups within the old range are unchanged."
-            : $"Rescaled the axis of {Table.Name}; largest change within the old range {ValueFormatter.Format(Math.Abs(plan.MaxChange), scale.Format)} {(scale.IsRaw ? "" : scale.Unit)}".TrimEnd() + ".");
-    }
-
-    public void SetValue(string text)
-    {
-        if (!ValueFormatter.TryParse(text, out _))
-        {
-            _main.SetStatus($"\"{text}\" is not a number.");
-            return;
-        }
-        RunEdit("Set value", t => t.SetRealValue(text));
-    }
-
-    public void Multiply(string text)
-    {
-        if (!ValueFormatter.TryParse(text, out var factor))
-        {
-            _main.SetStatus("Enter a number to multiply by.");
-            return;
-        }
-        RunEdit($"Multiply by {text}", t => t.Multiply(factor));
-    }
-
-    public void CopySelection()
-    {
-        var text = TableClipboard.CopySelection(Table);
-        if (text != null)
-            SetClipboard(text);
-    }
-
-    public void CopyTable() => SetClipboard(TableClipboard.CopyTable(Table));
-
-    private void SetClipboard(string text)
-    {
-        try
-        {
-            Clipboard.SetText(text);
-        }
-        catch (System.Runtime.InteropServices.ExternalException)
-        {
-            _main.SetStatus("The clipboard is in use by another program.");
-        }
-    }
-
-    public void Paste()
-    {
-        string text;
-        try
-        {
-            text = Clipboard.GetText();
-        }
-        catch (System.Runtime.InteropServices.ExternalException)
-        {
-            return;
-        }
-        RunEdit("Paste", t => TableClipboard.Paste(t, text));
-    }
+    protected override void PasteText(string text) => RunEdit("Paste", t => TableClipboard.Paste(t, text));
 
     // ----- compare -----
 
@@ -1171,8 +983,7 @@ public sealed class TableForm : Form
         _graph?.RefreshData();
     }
 
-    /// <summary>Re-reads labels and sizes after a settings change.</summary>
-    public void ApplySettings()
+    public override void ApplySettings()
     {
         UpdateLabels();
         _grid?.AutoSizeCells();

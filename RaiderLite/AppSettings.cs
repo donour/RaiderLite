@@ -101,7 +101,10 @@ public sealed class AppSettings
     public Color WarningColor { get; set; } = ColorPreset.Default.Warning;
 
     // Window state
-    /// <summary>Table window bounds by "definition xmlid|table name", as "x,y,width,height".</summary>
+    /// <summary>
+    /// Table window bounds by "definition xmlid|table name" (and section window bounds by
+    /// "definition xmlid|//section"), as "x,y,width,height".
+    /// </summary>
     public Dictionary<string, string> TableWindows { get; set; } = [];
 
     public Rectangle WindowBounds { get; set; }
@@ -171,9 +174,12 @@ public sealed class AppSettings
         return null;
     }
 
-    public void SetTableWindow(string key, Rectangle bounds)
+    /// <summary>Remembers a window's bounds, or with null forgets them.</summary>
+    public void SetTableWindow(string key, Rectangle? remembered)
     {
         TableWindows.Remove(key);
+        if (remembered is not { } bounds)
+            return;
         TableWindows[key] = $"{bounds.X},{bounds.Y},{bounds.Width},{bounds.Height}";
         // Keep the file small: drop the oldest entries (insertion order) beyond the cap.
         while (TableWindows.Count > MaxRememberedTableWindows)

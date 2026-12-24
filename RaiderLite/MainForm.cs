@@ -17,6 +17,7 @@ public sealed partial class MainForm : Form
 
     private readonly List<Rom> _roms = [];
     private readonly Dictionary<Table, TableForm> _openTables = [];
+    private readonly Dictionary<(Rom Rom, string Path), SectionForm> _openSections = [];
     private readonly Dictionary<Table, TreeNode> _tableNodes = [];
     private readonly HashSet<Table> _boldTables = [];
     private readonly ConcurrentDictionary<string, (DateTime Stamp, DefinitionDocument Doc)> _definitionCache = new(StringComparer.OrdinalIgnoreCase);
@@ -38,7 +39,7 @@ public sealed partial class MainForm : Form
     private readonly ToolStripMenuItem _groupTree = new("&Group Large Categories") { ToolTipText = "Split categories with many tables into folders by table name" };
     private readonly System.Windows.Forms.Timer _filterTimer = new() { Interval = 250 };
     private readonly MdiClient _mdiClient;
-    private TableForm? _activeTable;
+    private TableEditorForm? _activeEditor;
 
     private readonly Panel _tablesPage = new() { Dock = DockStyle.Fill };
     private readonly TunesPanel _tunesPanel;
@@ -105,8 +106,14 @@ public sealed partial class MainForm : Form
         // IsMdiContainer created the client area.
         _mdiClient = Controls.OfType<MdiClient>().First();
         _mdiClient.BackColor = SystemColors.AppWorkspace;
+        _mdiClient.ClientSizeChanged += (_, _) =>
+        {
+            foreach (var section in _openSections.Values)
+                section.OnEditorAreaResized();
+        };
 
-        _tree.NodeMouseDoubleClick += (_, e) => { if (!AppSettings.Current.SingleClickTables) OpenNode(e.Node); };
+        // Double-clicking a folder only expands it, as anywhere.
+        _tree.NodeMouseDoubleClick += (_, e) => { if (!AppSettings.Current.SingleClickTables && e.Node?.Tag is Table) OpenNode(e.Node); };
         _tree.NodeMouseClick += TreeNodeMouseClick;
         _tree.KeyDown += (_, e) =>
         {
@@ -143,7 +150,7 @@ public sealed partial class MainForm : Form
         MdiChildActivate += (_, _) =>
         {
             if (ActiveMdiChild == null)
-                OnTableActivated(null);
+                OnEditorActivated(null);
         };
 
         DragEnter += (_, e) => e.Effect = e.Data?.GetDataPresent(DataFormats.FileDrop) == true ? DragDropEffects.Copy : DragDropEffects.None;
@@ -176,6 +183,9 @@ public sealed partial class MainForm : Form
     public RibbonBar Toolbar { get; }
 
     public IReadOnlyList<Rom> OpenRoms => _roms;
+
+    /// <summary>The open table and section windows.</summary>
+    private IEnumerable<TableEditorForm> Editors => _openTables.Values.Concat<TableEditorForm>(_openSections.Values);
 
     /// <summary>Size of the MDI area that table windows are fitted into.</summary>
     public Size MdiClientArea => _mdiClient.ClientSize;
@@ -271,6 +281,7 @@ public sealed partial class MainForm : Form
         view.DropDownItems.Add(new ToolStripMenuItem("&Expand All", null, (_, _) => _tree.ExpandAll()));
         view.DropDownItems.Add(new ToolStripMenuItem("&Collapse All", null, (_, _) => CollapseToRoms()));
         view.DropDownItems.Add(new ToolStripMenuItem("&Find Table", null, (_, _) => FocusFilter(), Keys.Control | Keys.F));
+        view.DropDownItems.Add(new ToolStripMenuItem("&Open Section", null, (_, _) => OpenCurrentSection(), Keys.Control | Keys.E) { ToolTipText = "Every table of the selected category in one window" });
         view.DropDownItems.Add(new ToolStripSeparator());
         view.DropDownItems.Add(new ToolStripMenuItem("T&unes", null, (_, _) => ShowLeftPanel(tunes: true)));
         view.DropDownItems.Add(new ToolStripMenuItem("&Tables", null, (_, _) => ShowLeftPanel(tunes: false)));
@@ -317,7 +328,7 @@ public sealed partial class MainForm : Form
         AppSettings.Current.ApplyToCore();
         UpdateUserLevelMenu();
         RebuildTree();
-        foreach (var form in _openTables.Values)
+        foreach (var form in Editors)
             form.ApplySettings();
         SetStatus($"User level: {level} - {AppSettings.UserLevelNames[level - 1]}");
     }
@@ -361,7 +372,7 @@ public sealed partial class MainForm : Form
             return "tunes";
         if (_treePanel.ContainsFocus)
             return "table-list";
-        if (ActiveMdiChild is TableForm form)
+        if (ActiveMdiChild is TableEditorForm form)
             return form.HelpTopic;
         return _tunesPanel.Visible ? "tunes" : "overview";
     }
@@ -465,7 +476,7 @@ public sealed partial class MainForm : Form
     {
         get
         {
-            if (_activeTable?.Rom is { } r && ActiveMdiChild == _activeTable && (_tree.Focused == false))
+            if (_activeEditor?.Rom is { } r && ActiveMdiChild == _activeEditor && (_tree.Focused == false))
                 return r;
             for (var node = _tree.SelectedNode; node != null; node = node.Parent)
             {
@@ -474,7 +485,7 @@ public sealed partial class MainForm : Form
                 if (node.Tag is Table t)
                     return t.Rom;
             }
-            return _activeTable?.Rom ?? (_roms.Count == 1 ? _roms[0] : null);
+            return _activeEditor?.Rom ?? (_roms.Count == 1 ? _roms[0] : null);
         }
     }
 
@@ -488,40 +499,50 @@ public sealed partial class MainForm : Form
             SetStatus($"{t.Name}  |  {t.ShapeDescription}  |  0x{t.StorageAddress:X}  |  {StorageType.Describe(t.StorageType, t.Signed)}" +
                       (!scale.IsRaw ? $"  |  {scale.Unit}" : ""));
         }
+        else if (_tree.SelectedNode is { Tag: string or GeneratedGroup } folder)
+        {
+            int count = AllNodes(folder).Count(n => n.Tag is Table);
+            SetStatus($"{folder.Text}  |  {(count == 1 ? "1 table" : $"{count} tables")}  |  Enter opens {(count == 1 ? "it" : "them all")} in one window");
+        }
     }
 
-    /// <summary>Shows the current cell and selection of a table window in the status bar.</summary>
-    public void UpdateCellStatus(TableForm form)
+    /// <summary>Shows the current cell and selection of a table or section window in the status bar.</summary>
+    public void UpdateCellStatus(TableEditorForm form)
     {
-        if (form != _activeTable)
+        if (form != _activeEditor)
             return;
-        // A single-value window has no grid: report its one cell.
-        var gc = form.Grid?.CurrentGridCell
-                 ?? (form.Table.Shape == TableShape.Scalar ? new GridCell(CellRole.Data, form.Table.DataCells.First()) : default);
         var parts = new List<string>();
-        if (gc.Cell is { IsStatic: false } cell)
+        var (gc, column, row) = form.CursorCell;
+        if (gc.Cell is { IsStatic: false } cell && form.ActiveTable is { } table)
         {
             var scale = cell.Table.CurrentScale;
-            var current = form.Grid?.CurrentCell;
-            if (form.Table is Table3D t3 && gc.Role == CellRole.Data && current != null)
+            if (form is SectionForm)
+                parts.Add(table.Name);
+            if (table is Table3D { Shape: not TableShape.Scalar } t3 && gc.Role == CellRole.Data)
             {
-                parts.Add($"X: {AxisText(t3.XAxis, current.ColumnIndex - 1)}");
-                parts.Add($"Y: {AxisText(t3.YAxis, current.RowIndex - 1)}");
+                parts.Add($"X: {AxisText(t3.XAxis, column - 1)}");
+                parts.Add($"Y: {AxisText(t3.YAxis, row - 1)}");
             }
-            else if (form.Table is Table2D t2 && gc.Role == CellRole.Data && current != null)
+            else if (table is Table2D { Shape: not TableShape.Scalar } t2 && gc.Role == CellRole.Data)
             {
-                parts.Add($"X: {AxisText(t2.Axis, current.ColumnIndex)}");
+                parts.Add($"X: {AxisText(t2.Axis, column)}");
             }
             parts.Add($"{ValueFormatter.Format(cell.RealValue, scale.Format)} {(scale.IsRaw ? "" : scale.Unit)}".Trim());
             parts.Add($"raw {cell.BinValue.ToString(CultureInfo.CurrentCulture)} (0x{(long)cell.BinValue & 0xFFFFFFFF:X})");
             parts.Add($"@0x{cell.Address:X}");
         }
 
-        var selected = form.Table.SelectedCells.Where(c => !c.IsStatic).ToList();
-        if (selected.Count > 1)
+        var selected = form.EditedCells;
+        int tables = selected.Select(c => c.Table.TopLevel).Distinct().Count();
+        if (tables > 1)
+        {
+            // In different units, so there is no smallest or largest to speak of.
+            parts.Add($"{selected.Count} selected in {tables} tables");
+        }
+        else if (selected.Count > 1)
         {
             var values = selected.Select(c => c.RealValue).ToList();
-            var fmt = form.Table.CurrentScale.Format;
+            var fmt = selected.First().Table.TopLevel.CurrentScale.Format;
             parts.Add($"{selected.Count} selected: min {ValueFormatter.Format(values.Min(), fmt)}, max {ValueFormatter.Format(values.Max(), fmt)}, avg {ValueFormatter.Format(values.Average(), "0.###")}");
         }
         SetCellInfo(string.Join("   ", parts));
@@ -786,7 +807,7 @@ public sealed partial class MainForm : Form
         // A table's header says when its image is read-only; the lock bar offers a way out.
         rom.ReadOnlyChanged += (_, _) =>
         {
-            foreach (var form in _openTables.Values.Where(f => f.Rom == rom))
+            foreach (var form in Editors.Where(f => f.Rom == rom))
                 form.ApplySettings();
             UpdateTitle();
         };
@@ -817,10 +838,18 @@ public sealed partial class MainForm : Form
 
     // ----- saving / closing -----
 
+    /// <summary>Stores a value still being typed in one of the image's windows, so it is saved (or asked about) too.</summary>
+    private void CommitTyping(Rom rom)
+    {
+        foreach (var form in Editors.Where(f => f.Rom == rom).ToList())
+            form.CommitTyping();
+    }
+
     public bool SaveRom(Rom? rom, bool saveAs)
     {
         if (rom == null)
             return false;
+        CommitTyping(rom);
         var path = rom.FilePath;
         if (saveAs || string.IsNullOrEmpty(path))
         {
@@ -886,8 +915,8 @@ public sealed partial class MainForm : Form
             AppSettings.Current.AddRecentFile(path);
             UpdateRecentMenu();
             UpdateRomNode(rom);
-            foreach (var form in _openTables.Values.Where(f => f.Rom == rom))
-                form.Text = $"{form.Table.Name} - {ImageName(rom)}";
+            foreach (var form in Editors.Where(f => f.Rom == rom))
+                form.UpdateCaption();
             SetStatus($"Saved {path}" + (rom.TotalChecksums > 0 ? $" ({checksums} checksum(s) updated)." : "."));
             return true;
         }
@@ -902,6 +931,7 @@ public sealed partial class MainForm : Form
     /// <summary>Asks to save unsaved changes. Returns false if the user cancelled.</summary>
     private bool ConfirmDiscard(Rom rom)
     {
+        CommitTyping(rom);
         if (!rom.IsDirty)
             return true;
         var answer = MessageBox.Show(this, $"{rom.FileName} has unsaved changes. Save them?", "Unsaved Changes",
@@ -918,7 +948,7 @@ public sealed partial class MainForm : Form
     {
         if (rom == null || !ConfirmDiscard(rom))
             return;
-        foreach (var form in _openTables.Values.Where(f => f.Rom == rom).ToList())
+        foreach (var form in Editors.Where(f => f.Rom == rom).ToList())
             form.Close();
         // Other images' tables may be comparing against this one.
         foreach (var form in _openTables.Values.Where(f => f.Table.CompareTable?.Rom == rom && f.Rom != rom).ToList())
@@ -978,12 +1008,13 @@ public sealed partial class MainForm : Form
         {
             ResumeLayout();
         }
-        active?.Activate();
+        // A section window is left as it is, behind the tables.
+        (active as TableForm ?? forms[^1]).Activate();
     }
 
     private void CloseAllTables()
     {
-        foreach (var form in _openTables.Values.ToList())
+        foreach (var form in Editors.ToList())
             form.Close();
     }
 
@@ -1044,8 +1075,7 @@ public sealed partial class MainForm : Form
                 if (settings.SortTableTree)
                     tables = tables.OrderBy(t => t.Name, StringComparer.OrdinalIgnoreCase);
 
-                var visible = tables.Where(t => (t.UserLevel <= settings.UserLevel || settings.DisplayHighTables) &&
-                                                (!filtering || t.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)));
+                var visible = tables.Where(t => IsListed(t) && (!filtering || t.Name.Contains(filter, StringComparison.OrdinalIgnoreCase)));
                 int shown = 0;
                 // Grouping needs a category's whole table list, so place tables a category at a time
                 // (categories in order of first appearance, as before).
@@ -1092,6 +1122,10 @@ public sealed partial class MainForm : Form
             _tree.EndUpdate();
         }
     }
+
+    /// <summary>Whether the user level settings let a table be seen.</summary>
+    internal static bool IsListed(Table table) =>
+        table.UserLevel <= AppSettings.Current.UserLevel || AppSettings.Current.DisplayHighTables;
 
     /// <summary>
     /// Marks a folder made by <see cref="TableTreeGrouping"/> from table names, as opposed to a
@@ -1301,7 +1335,16 @@ public sealed partial class MainForm : Form
                 break;
             case Table table:
                 menu.Items.Add("&Open", null, (_, _) => OpenTable(table));
+                menu.Items.Add("Open &Section", null, (_, _) => OpenSection(table));
                 menu.Items.Add("&Properties...", null, (_, _) => ShowTableProperties(table));
+                break;
+            case string or GeneratedGroup:
+                menu.Items.Add("&Open Section", null, (_, _) => OpenSection(node));
+                menu.Items.Add(new ToolStripSeparator());
+                if (node.IsExpanded)
+                    menu.Items.Add("&Collapse", null, (_, _) => node.Collapse());
+                else
+                    menu.Items.Add("&Expand", null, (_, _) => node.Expand());
                 break;
             default:
                 menu.Dispose();
@@ -1321,6 +1364,8 @@ public sealed partial class MainForm : Form
     {
         if (node?.Tag is Table table)
             OpenTable(table);
+        else if (node?.Tag is string or GeneratedGroup)
+            OpenSection(node);
     }
 
     // ----- table windows -----
@@ -1346,16 +1391,121 @@ public sealed partial class MainForm : Form
 
     private static string TableWindowKey(Table table) => $"{table.Rom?.RomId.XmlId}|{table.Name}";
 
-    public void OnTableActivated(TableForm? form)
+    // ----- section windows -----
+
+    /// <summary>
+    /// Opens the tables under a folder of the tree, a category or a group of similar names in one,
+    /// in a section window. The tree's filter carries over.
+    /// </summary>
+    private void OpenSection(TreeNode folder)
     {
-        _activeTable = form;
+        var names = new List<string>();
+        bool isGroup = false;
+        var top = folder;
+        for (; top.Parent != null; top = top.Parent)
+        {
+            names.Insert(0, top.Text);
+            isGroup |= top.Tag is GeneratedGroup;
+        }
+        if (top.Tag is not Rom rom)
+            return;
+        var filter = _filter.Text.Trim();
+        if (!isGroup)
+        {
+            OpenCategory(rom, string.Join("//", names), filter);
+            return;
+        }
+        // The groups depend on which tables are listed, so a group is the tables in it now.
+        var path = string.Join(SectionForm.PathSeparator, names) + (filter.Length > 0 ? $" ({filter})" : "");
+        OpenSection(rom, path, [.. AllNodes(folder).Select(n => n.Tag).OfType<Table>()]);
+    }
+
+    /// <summary>Opens the category of <paramref name="table"/> in a section window.</summary>
+    public void OpenSection(Table table)
+    {
+        if (table.Rom is { } rom)
+            OpenCategory(rom, table.Category, filter: "");
+    }
+
+    private void OpenCategory(Rom rom, string category, string filter)
+    {
+        // With its sub-categories ("fuel//idle" in "fuel").
+        var tables = rom.Tables.Where(t => t.Category.Equals(category, StringComparison.OrdinalIgnoreCase) ||
+                                           t.Category.StartsWith(category + "//", StringComparison.OrdinalIgnoreCase)).ToList();
+        var form = OpenSection(rom, category.Replace("//", SectionForm.PathSeparator, StringComparison.Ordinal), tables);
+        if (filter.Length > 0)
+            form.Filter = filter;
+    }
+
+    /// <summary>Opens a window with <paramref name="tables"/>, or brings the one open for <paramref name="path"/> to the front.</summary>
+    private SectionForm OpenSection(Rom rom, string path, IReadOnlyList<Table> tables)
+    {
+        if (_openSections.TryGetValue((rom, path), out var existing))
+        {
+            if (existing.WindowState == FormWindowState.Minimized)
+                existing.WindowState = FormWindowState.Normal;
+            existing.Activate();
+            return existing;
+        }
+        var form = new SectionForm(this, rom, path, tables)
+        {
+            MdiParent = this,
+            InitialBounds = AppSettings.Current.GetTableWindow(SectionWindowKey(rom, path)),
+        };
+        _openSections[(rom, path)] = form;
+        form.Show();
+        return form;
+    }
+
+    /// <summary>The section of the folder or table selected in the tree, or of the active table.</summary>
+    private void OpenCurrentSection()
+    {
+        if ((_tree.Focused || ActiveMdiChild == null) && _tree.SelectedNode is { } node)
+        {
+            if (node.Tag is Table selected)
+                OpenSection(selected);
+            else if (node.Tag is string or GeneratedGroup)
+                OpenSection(node);
+            else
+                SetStatus("Select a category or a table to open its section.");
+        }
+        else if ((ActiveMdiChild as TableEditorForm)?.ActiveTable is { } active)
+        {
+            OpenSection(active);
+        }
+        else
+        {
+            SetStatus("Select a category or a table to open its section.");
+        }
+    }
+
+    // "//" separates categories, so no table has a name like it.
+    private static string SectionWindowKey(Rom rom, string path) => $"{rom.RomId.XmlId}|//{path}";
+
+    public void OnSectionClosed(SectionForm form)
+    {
+        if (form.Rom is not { } rom)
+            return;
+        // Section windows fill the table area unless they were given another place.
+        var bounds = form.FillsArea ? null : (Rectangle?)(form.WindowState == FormWindowState.Normal ? form.Bounds : form.RestoreBounds);
+        AppSettings.Current.SetTableWindow(SectionWindowKey(rom, form.Path), bounds);
+        _openSections.Remove((rom, form.Path));
+        if (_activeEditor == form)
+            OnEditorActivated(null);
+    }
+
+    // ----- the active window -----
+
+    public void OnEditorActivated(TableEditorForm? form)
+    {
+        _activeEditor = form;
         UpdateTitle();
         Toolbar.Bind(form);
         SetCellInfo("");
         if (form != null)
         {
             UpdateCellStatus(form);
-            if (_tableNodes.TryGetValue(form.Table, out var node) && !_tree.Focused)
+            if (form is TableForm { Table: var table } && _tableNodes.TryGetValue(table, out var node) && !_tree.Focused)
                 _tree.SelectedNode = node;
         }
         UpdateUndoMenu();
@@ -1369,8 +1519,8 @@ public sealed partial class MainForm : Form
         else
             AppSettings.Current.SetTableWindow(TableWindowKey(form.Table), form.RestoreBounds);
         _openTables.Remove(form.Table);
-        if (_activeTable == form)
-            OnTableActivated(null);
+        if (_activeEditor == form)
+            OnEditorActivated(null);
     }
 
     // ----- dialogs -----
@@ -1413,7 +1563,7 @@ public sealed partial class MainForm : Form
         AppSettings.Current.Save();
         UpdateUserLevelMenu();
         RebuildTree();
-        foreach (var form in _openTables.Values)
+        foreach (var form in Editors)
             form.ApplySettings();
     }
 

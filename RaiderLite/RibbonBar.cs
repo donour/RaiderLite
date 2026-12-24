@@ -55,7 +55,7 @@ public sealed class RibbonBar : Panel
     private ToolStripButton _showChanges;
     private ToolStripButton _graph;
     private ToolStripButton _rescale;
-    private TableForm? _form;
+    private TableEditorForm? _form;
     private bool _binding;
 
     public RibbonBar(MainForm main)
@@ -83,9 +83,9 @@ public sealed class RibbonBar : Panel
         _factor.Leave += (_, _) => StoreFactor();
         _factor.KeyDown += FactorKeyDown;
         _value.KeyDown += ValueKeyDown;
-        _scale.SelectedIndexChanged += (_, _) => ScaleSelected(_scale, _form?.Table);
-        _xScale.SelectedIndexChanged += (_, _) => ScaleSelected(_xScale, XAxis(_form));
-        _yScale.SelectedIndexChanged += (_, _) => ScaleSelected(_yScale, (_form?.Table as Table3D)?.YAxis);
+        _scale.SelectedIndexChanged += (_, _) => ScaleSelected(_scale, _form?.ActiveTable);
+        _xScale.SelectedIndexChanged += (_, _) => ScaleSelected(_xScale, XAxis(_form?.ActiveTable));
+        _yScale.SelectedIndexChanged += (_, _) => ScaleSelected(_yScale, (_form?.ActiveTable as Table3D)?.YAxis);
 
         Bind(null);
         UpdateState(null);
@@ -201,7 +201,7 @@ public sealed class RibbonBar : Panel
         var paste = Button("Paste", IconFont.Paste, "Paste into the table at the selection (Ctrl+V)", () => _form?.Paste(), _tableItems);
         var revert = SplitButton("Revert", IconFont.Revert, "Revert the selected cells to their original values", () => _form?.RunEdit("Revert selected", t => t.UndoSelected()),
             ("Revert Whole Table", () => _form?.RunEdit("Revert table", t => t.UndoAll())));
-        var select = Button("Select Data", IconFont.SelectAll, "Select every data cell (click the table's top-left corner, or Ctrl+A for everything)", () => _form?.Grid?.SelectAllData(), _gridItems);
+        var select = Button("Select Data", IconFont.SelectAll, "Select every data cell (click the table's top-left corner, or Ctrl+A for everything)", () => _form?.SelectAllData(), _gridItems);
         AddGroup("Edit",
             Column(Row(_undo), Row(_redo)),
             Column(Row(copy), Row(paste)),
@@ -275,7 +275,7 @@ public sealed class RibbonBar : Panel
         _xScaleLabel = RowLabel("X axis", 42);
         _yScaleLabel = RowLabel("Y axis", 42);
         _graph = Button("Graph", IconFont.Chart, "Show or hide the graph of this table (Ctrl+G)", () => _form?.ToggleGraph(), null);
-        _showChanges = Button("Changes", IconFont.History, "Show changes: the differences from the original values instead of the values", () => _form?.ToggleShowChanges(), _gridItems);
+        _showChanges = Button("Changes", IconFont.History, "Show changes: the differences from the original values instead of the values", () => _form?.ToggleShowChanges(), null);
 
         var values = Row(RowLabel("Values", 42), _scale);
         var axes = Column(Row(_xScaleLabel, _xScale), Row(_yScaleLabel, _yScale));
@@ -383,9 +383,9 @@ public sealed class RibbonBar : Panel
 
     // ----- state -----
 
-    public double FineIncrement => ParseOr(_fine.Text, _form?.Table.CurrentScale.FineIncrement ?? 1);
+    public double FineIncrement => ParseOr(_fine.Text, _form?.ActiveTable?.CurrentScale.FineIncrement ?? 1);
 
-    public double CoarseIncrement => ParseOr(_coarse.Text, _form?.Table.CurrentScale.CoarseIncrement ?? 1);
+    public double CoarseIncrement => ParseOr(_coarse.Text, _form?.ActiveTable?.CurrentScale.CoarseIncrement ?? 1);
 
     public string FactorText => _factor.Text;
 
@@ -405,24 +405,26 @@ public sealed class RibbonBar : Panel
         _redo.ToolTipText = history?.RedoName is { } r ? $"Redo {r} (Ctrl+Y)" : "Redo (Ctrl+Y)";
     }
 
-    /// <summary>Shows the active table's steps and scales and enables the table commands.</summary>
-    public void Bind(TableForm? form)
+    /// <summary>Shows the steps and scales of the window's active table and enables the table commands.</summary>
+    public void Bind(TableEditorForm? form)
     {
         _form = form;
         _binding = true;
         try
         {
-            bool editable = form != null && form.Table is not TableSwitch;
+            var table = form?.ActiveTable;
+            bool editable = table is not (null or TableSwitch);
             foreach (var item in _tableItems)
                 item.Enabled = editable;
             foreach (var item in _gridItems)
-                item.Enabled = editable && form?.Grid != null;
+                item.Enabled = editable && form?.HasGrid == true;
+            _showChanges.Enabled = form?.HasGrid == true;
             _showChanges.Checked = form?.ShowingChanges == true;
             _graph.Enabled = form?.GraphAvailable == true;
             _graph.Checked = form?.GraphVisible == true;
             _rescale.Enabled = form?.CanRescaleAxis == true;
 
-            if (form == null || !editable)
+            if (table == null || !editable)
             {
                 _fine.Text = _coarse.Text = "";
                 FillScales(_scale, null);
@@ -431,13 +433,12 @@ public sealed class RibbonBar : Panel
                 return;
             }
 
-            var table = form.Table;
             var scale = table.CurrentScale;
             _fine.Text = scale.FineIncrement.ToString(CultureInfo.CurrentCulture) ?? "";
             _coarse.Text = scale.CoarseIncrement.ToString(CultureInfo.CurrentCulture) ?? "";
             FillScales(_scale, table);
             _xScaleLabel.Text = table is Table3D ? "X axis" : "Axis";
-            FillScales(_xScale, XAxis(form));
+            FillScales(_xScale, XAxis(table));
             FillScales(_yScale, (table as Table3D)?.YAxis);
         }
         finally
@@ -446,7 +447,7 @@ public sealed class RibbonBar : Panel
         }
     }
 
-    private static Table1D? XAxis(TableForm? form) => form?.Table switch
+    private static Table1D? XAxis(Table? table) => table switch
     {
         Table3D t3 => t3.XAxis,
         Table2D t2 => t2.Axis,
@@ -481,13 +482,13 @@ public sealed class RibbonBar : Panel
             return;
         table.SetCurrentScale(table.Scales[combo.SelectedIndex]);
         Bind(_form);
-        _form.Grid?.Focus();
+        _form.FocusCells();
     }
 
     /// <summary>Editing the steps changes the scale's increments, as in RomRaider.</summary>
     private void StoreIncrements()
     {
-        var scale = _form?.Table.CurrentScale;
+        var scale = _form?.ActiveTable?.CurrentScale;
         if (scale == null)
             return;
         if (ValueFormatter.TryParse(_fine.Text, out var fine))
@@ -502,7 +503,7 @@ public sealed class RibbonBar : Panel
         {
             StoreIncrements();
             e.SuppressKeyPress = true;
-            _form?.Grid?.Focus();
+            _form?.FocusCells();
         }
     }
 
@@ -526,7 +527,7 @@ public sealed class RibbonBar : Panel
         {
             StoreFactor();
             e.SuppressKeyPress = true;
-            _form?.Grid?.Focus();
+            _form?.FocusCells();
         }
     }
 
@@ -550,12 +551,12 @@ public sealed class RibbonBar : Panel
                 Run(GridCommand.Multiply);
             else
                 SetValue();
-            _form?.Grid?.Focus();
+            _form?.FocusCells();
         }
         else if (e.KeyCode == Keys.Escape)
         {
             e.SuppressKeyPress = true;
-            _form?.Grid?.Focus();
+            _form?.FocusCells();
         }
     }
 

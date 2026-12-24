@@ -16,7 +16,9 @@ Axis cells can be edited too: select them like any other cell.
 
 ## Setting a value
 
-Type a number while a table has the focus: it goes into the **Value** box on the ribbon. Then:
+Type a number while a table has the focus: it goes into the **Value** box on the ribbon. (In a
+[section window](table-windows#sections) it goes into a box on the cell, and the same keys work.)
+Then:
 
 - **Enter** sets every selected cell to it.
 - **Ctrl+Enter** multiplies every selected cell by it.

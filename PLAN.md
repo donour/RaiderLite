@@ -35,8 +35,11 @@ RaiderLite.slnx
 │   └─ Clipboard/       RomRaider-compatible copy/paste text formats ([Table1D]/[Table2D]/[Table3D]/[Selection1D]/[Selection3D])
 ├─ RaiderLite/          WinForms app (MDI)
 │   ├─ MainForm         menus, ROM/table tree with filter, table toolbar, status bar
+│   ├─ TableEditorForm  base of the windows that edit tables: the edit commands, undo steps, ribbon
 │   ├─ TableForm        MDI child per open table: grid, preset/switch panel, description
-│   ├─ TableGrid        DataGridView subclass: heat-map colouring, changed-cell borders
+│   ├─ TableGrid        DataGridView subclass with a table's cells
+│   ├─ SectionForm      MDI child with every table of a category, drawn by SectionView
+│   ├─ CellDisplay      a cell's text, heat-map colour and changed border, for both kinds of window
 │   ├─ DefinitionManagerForm, SettingsForm, RomPropertiesForm, CompareForm
 │   └─ AppSettings      JSON settings in %APPDATA%\RaiderLite
 ├─ RaiderLite.Tests/    xUnit: expressions, byte codec, definition parsing against the
@@ -99,7 +102,7 @@ RaiderLite.slnx
 3. Checksums, compare, undo stack, properties dialogs, settings/definition manager. — done (first pass)
 
 ## Status / notes
-- `dotnet test` runs 391 tests, all self-contained (inline definitions and synthetic images), so they
+- `dotnet test` runs 415 tests, all self-contained (inline definitions and synthetic images), so they
   run the same locally and on GitHub Actions.
 - Settings live in `%APPDATA%\RaiderLite\settings.json`; `RAIDERLITE_SETTINGS` overrides the path.
 - Image paths passed on the command line (or dropped on the window) are opened.
@@ -119,6 +122,13 @@ RaiderLite.slnx
   covers 0x20 up to the stored CRC, found from the "cvn", "CRC stored" or "unlock magic" table;
   other images use the whole file. The bytes needn't belong to a table: `Rom.WriteBytes` writes
   and records them for undo. Code: `RaiderLite.Core/Checksums/CrcSetter.cs`, `Crc16.cs`.
+- Section windows (not in RomRaider; Enter on a category in the table list, or Ctrl+E): every table
+  of a category on one page, which can hold hundreds. `SectionView` is one drawn control rather
+  than a grid per table, so it opens quickly and a selection can span tables. It keeps its own
+  selection and lends it to a table only for an edit (`Table.WithSelection`), because the model's
+  selection and compare state belong to the table's own window. Hidden tables (filtered out or in a
+  closed group) are dropped from the selection. Placement: `RaiderLite.Core/Layout/SectionLayout.cs`
+  (tested in `SectionLayoutTests`). No graphs or comparing with another image there.
 - Window menu (replaces the stock MDI Cascade/Tile, which gave every window the same size):
   each layout starts from every table's fitted size (`TableForm.FittedWindowSize`). Arrange
   tries rows, side by side, stacked, grids, columns of stacked windows and "largest on the left",

@@ -117,7 +117,8 @@ public sealed class ScalarEditor : UserControl
         _field.ToolTipText = tip;
     }
 
-    private void Commit()
+    /// <summary>Stores the typed value, if there is one.</summary>
+    public void Commit()
     {
         var text = _value.Text.Trim();
         if (!_value.Modified || text == _shownText)
