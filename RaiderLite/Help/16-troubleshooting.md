@@ -22,6 +22,12 @@ recalculated when you save, so an image edited by a tool that didn't update them
 saving it. Checksums that can't be checked at all are listed and left alone when you save; that
 usually means the definition doesn't fit the image. See [Saving](images#saving).
 
+## The engine won't start after flashing a Lotus calibration
+
+The calibration's CRC may not match its CVN. Editing any table changes the CRC, and saving doesn't
+correct it. Open the image and choose **Tools > Set CRC**: if **CRC now** and **CVN now** differ,
+click **Update**, then save and flash the image again. See [Matching the CVN](images#matching-the-cvn).
+
 ## A table can't be edited
 
 The caption under the table's data says why. See

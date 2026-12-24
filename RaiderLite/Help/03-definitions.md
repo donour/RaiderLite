@@ -53,6 +53,9 @@ file you choose:
 - User levels and locked tables. A table that its definition locks can't be edited.
 - These checksums: STD, ALT, ALT2, BYTEXOR, COPY, Motronic single and double, E38 PCM, and
   Subaru's "Checksum Fix" table.
+- The names of some tables, for **Tools > Set CRC**: "unused" for bytes the ECU doesn't use, and
+  "cvn", "CRC stored" or "unlock magic" to find a Lotus calibration's CVN. See
+  [Setting the CRC](images#set-crc).
 
 Unlike RomRaider, RaiderLite doesn't support `xi:include`, which pulls other files into a
 definition. An include can name any file on your computer or network, so a definition that

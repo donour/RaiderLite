@@ -28,7 +28,8 @@ When an image opens, RaiderLite checks its checksums:
 - To save under a new name, choose **File > Save Image As** (Ctrl+Shift+S). The open image then
   refers to the new file.
 
-Saving recalculates every checksum the definition lists. The image is written to a temporary file
+Saving recalculates every checksum the definition lists. It doesn't update the CRC of a Lotus
+calibration: see [Setting the CRC](#set-crc). The image is written to a temporary file
 first, which replaces the original only once it's complete, so a failed save can't leave a
 half-written file.
 
@@ -58,38 +59,67 @@ To see an image's properties, choose **File > Image Properties**, or right-click
 ECU doesn't use, so that the CRC of everything together comes out right. Any two bytes in a row
 can reach any CRC, so there is always an answer.
 
+Like the save commands, it acts on the image of the active table window, or on the image selected
+in the **Tables** tab. The top of the dialog names the image.
+
 | Setting | What it does |
 |---|---|
-| **CRC covers** | The bytes the CRC is calculated over (see below). |
+| **CRC covers** | The bytes the CRC is calculated over (see [What the CRC covers](#crc-range)). |
 | **CRC now** | The CRC of those bytes as they are now, including unsaved changes. |
-| **CVN now** | The calibration verification number set in the calibration: the stored CRC the ECU compares with its own. Set CRC doesn't change it. It says "not in the definition" when the definition doesn't show where the CVN is. |
-| **Bytes to change** | The unused bytes the definition knows about: tables with "unused" in their name. A single unused byte is listed only if the next one is unused too. Bytes that another table also covers aren't listed. Choose **Enter an address** to use any other bytes. |
-| **Address** | The offset in the image of the first of the two bytes, in hex. |
-| **Desired CRC** | The CRC you want, in hex. For a Lotus calibration it starts as the CRC stored in the image. |
-| **New values** | What the two bytes will change from and to. |
+| **CVN now** | The calibration verification number set in the calibration, and its address: the CRC that the ECU expects. It's the same whichever range **CRC covers** is set to. It says "not in the definition" when the definition doesn't show where the CVN is. |
+| **Bytes to change** | The unused bytes the definition knows about (see [Choosing the bytes](#crc-bytes)), or **Enter an address** to use any others. |
+| **Address** | The offset in the image of the first of the two bytes, in hex. You can type here after choosing **Enter an address**. |
+| **Desired CRC** | The CRC you want, in hex, up to FFFF. It starts as the CVN, if the image has one. |
+| **New values** | What the two bytes will change from and to, or "No change needed" if the CRC is already the one you want. |
 
-Click **Update** to change the bytes. The dialog stays open and shows the new CRC. The change is
-one undo step, and like any edit it isn't in the file until you save the image.
+Click **Update** to change the bytes. The dialog stays open and **CRC now** shows the result. The
+change is one undo step, and like any edit it isn't in the file until you save the image.
 
 Set the CRC last: any later edit changes it again. So does saving, if the definition lists
 checksums for RaiderLite to recalculate.
 
-The CRC is CRC-16/ARC, which Lotus T4e and T6 ECUs use. For a Lotus calibration, **CRC covers**
-offers two ranges:
+### Matching the CVN
+
+The ECU calculates the CRC of a Lotus calibration and compares it with the CVN stored there. If
+they differ, a T6 ECU won't start the engine unless the calibration is unlocked. Editing a table
+changes the CRC but not the CVN, and saving doesn't bring them back in line.
+
+To make them match, leave **Desired CRC** at the CVN and click **Update**. **CRC now** and **CVN
+now** then show the same number. The dialog warns you if you ask for a CRC that differs from the
+CVN.
+
+### Choosing the bytes {#crc-bytes}
+
+**Bytes to change** lists the tables with "unused" in their name, one entry for each:
+
+- A table of more than two bytes uses two of them.
+- A single unused byte is listed only if the next byte is unused too.
+- Bytes that a table without "unused" in its name also covers are left out.
+
+If the list has nothing suitable, choose **Enter an address**. The dialog then warns you if the
+bytes belong to a table that is in use, or if no table covers them. You can't use bytes outside
+the range the CRC covers, or bytes of a table you can't edit (see
+[Read-only tables](editing#read-only-tables)).
+
+> **Warning:** changing bytes that the ECU does use changes how the engine runs. Before you use an
+> address of your own, check that nothing reads it.
+
+### What the CRC covers {#crc-range}
+
+The CRC is CRC-16/ARC, which Lotus T4e and T6 ECUs use. For a Lotus calibration there are two
+ranges to choose from:
 
 - **Calibration** is what the ECU checks: everything from 0x20, after the part number and date, up
-  to the stored CRC. The ECU compares its result with the stored CRC and reports it as the
-  calibration verification number (CVN). RaiderLite finds the stored CRC from the definition's
-  "cvn", "CRC stored" or "unlock magic" table.
+  to the CVN. RaiderLite finds the CVN from the definition's "cvn", "CRC stored" or "unlock magic"
+  table.
 - **Whole image** is every byte of the file. The ECU doesn't use this one.
 
-Other images only offer the whole image.
-
-> **Warning:** when you enter an address yourself, check that the ECU doesn't use those bytes. The
-> dialog says which tables they belong to, or that the definition doesn't know them.
+Other images only offer the whole image. So do Lotus learned data, and calibrations whose
+definition has none of those tables.
 
 ## Read-only images
 
 When other revisions in the tune library are based on a revision, that revision is locked. Its
-image opens read-only, with a bar above the tables saying why and a **New Revision** button. See
+image opens read-only, with a bar above the tables saying why and a **New Revision** button.
+**Tools > Set CRC** offers to make a new revision too, instead of opening. See
 [Locked revisions](tunes#locked-revisions).
