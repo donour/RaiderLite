@@ -960,6 +960,9 @@ public sealed class TableForm : Form
             case GridCommand.Multiply:
                 Multiply(toolbar.ValueText);
                 break;
+            case GridCommand.MultiplyByFactor:
+                Multiply(toolbar.FactorText);
+                break;
             case GridCommand.Copy:
                 CopySelection();
                 break;
@@ -1032,7 +1035,7 @@ public sealed class TableForm : Form
     {
         if (!ValueFormatter.TryParse(text, out var factor))
         {
-            _main.SetStatus("Enter a factor in the value box to multiply by.");
+            _main.SetStatus("Enter a number to multiply by.");
             return;
         }
         RunEdit($"Multiply by {text}", t => t.Multiply(factor));

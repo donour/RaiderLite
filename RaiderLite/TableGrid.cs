@@ -24,7 +24,10 @@ public enum GridCommand
     DecrementCoarse,
     IncrementFine,
     DecrementFine,
+    /// <summary>By the number in the Value box.</summary>
     Multiply,
+    /// <summary>By the ribbon's Multiply factor.</summary>
+    MultiplyByFactor,
     Copy,
     Paste,
     Interpolate,
@@ -416,6 +419,7 @@ public sealed class TableGrid : DataGridView
             Keys.Control | Keys.Oemplus or Keys.Control | Keys.Add => GridCommand.IncrementFine,
             Keys.Control | Keys.OemMinus or Keys.Control | Keys.Subtract => GridCommand.DecrementFine,
             Keys.Control | Keys.Enter => GridCommand.Multiply,
+            Keys.Control | Keys.M => GridCommand.MultiplyByFactor,
             Keys.Control | Keys.C => GridCommand.Copy,
             Keys.Control | Keys.Insert => GridCommand.Copy,
             Keys.Control | Keys.V => GridCommand.Paste,

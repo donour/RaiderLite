@@ -30,10 +30,9 @@ But if the definition's scaling can't convert what you typed into a raw value at
 it would divide by zero), the cell is left unchanged and the status bar says how many cells
 weren't changed.
 
-## Stepping values up and down
+## Adjusting values
 
-The ribbon's **Adjust** group holds two steps, **Fine** and **Coarse**, taken from the table's
-scaling. You can edit either step; the new step is kept for that scaling.
+The ribbon has two steps, **Fine** and **Coarse**, taken from the table's scaling. You can edit either step; the new step is kept for that scaling.
 
 | Keys | Ribbon | Action |
 |---|---|---|
@@ -41,7 +40,13 @@ scaling. You can edit either step; the new step is kept for that scaling.
 | **_** or Ctrl+Down | Coarse **−** | Decrease by the coarse step |
 | **]** or Ctrl+Shift+Up | Fine **+** | Increase by the fine step |
 | **\[** or Ctrl+Shift+Down | Fine **−** | Decrease by the fine step |
-| **\*** or Ctrl+Enter | Value **×** | Multiply by the value box |
+| Ctrl+M | Multiply **×** | Multiply by the factor in the **Multiply** box |
+| **\*** or Ctrl+Enter | Value **×** | Multiply by the number in the **Value** box |
+
+**Multiply** scales the selected cells by a constant: 1.1 raises them by 10%, and 0.9 lowers them
+by 10%. Type the factor in its box; it stays there, for every table, until you change it. Each
+cell is multiplied in the units shown, then rounded to a value the storage can hold, so a factor
+very close to 1 may leave small values unchanged.
 
 ## Interpolating
 
@@ -53,9 +58,11 @@ scaling the shown values may not be evenly spaced.
 
 | Command | Keys | What it does |
 |---|---|---|
-| **Both** | Shift+I | Interpolates a curve along its axis; in a map, along the rows and the columns. |
+| **Interpolate** | Shift+I | Interpolates a curve along its axis; in a map, along the rows and the columns. |
 | **Vertical** | Shift+V | Interpolates down each selected column, along the Y axis. |
 | **Horizontal** | Shift+H | Interpolates along each selected row, along the X axis. |
+
+On the ribbon, **Vertical** and **Horizontal** are the arrow buttons next to **Interpolate**.
 
 In a map, the commands work on the rectangle around the selection: select two corners, or
 whole rows or columns, and every cell between the edges is replaced. Selected axis cells are

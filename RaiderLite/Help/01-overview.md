@@ -13,7 +13,7 @@ the original image, and check every change before flashing it. RaiderLite comes 
 | Part | What it does |
 |---|---|
 | **Menu bar** | Every command, under File, Edit, View, Tools, Window and Help. |
-| **Ribbon** | The common commands in groups: Image, Edit, Adjust, Interpolate, Axis, View and Tools. Table commands act on the active table window. Hover a button to see what it does and its shortcut. |
+| **Ribbon** | The common commands, in two rows. Table commands act on the active table window. Hover a button to see what it does and its shortcut. In a narrow window some buttons show only their icon, and the scaling lists may be hidden; click a table's captions to [choose a scaling](scalings) instead. |
 | **Left panel** | Two tabs. **Tables** lists the open images and their tables (see [Finding tables](table-list)). **Tunes** shows a car's calibration history (see [Tune history](tunes)). |
 | **Table area** | Each open table has its own window (see [Table windows](table-windows)). |
 | **Status bar** | Messages on the left. On the right: the current cell's axis values, value, raw value and address, and the minimum, maximum and average of the selected cells. |

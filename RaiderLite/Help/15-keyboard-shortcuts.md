@@ -10,6 +10,7 @@
 | **]**, Ctrl+Shift+Up or Ctrl+= | Increase by the fine step |
 | **\[**, Ctrl+Shift+Down or Ctrl+- | Decrease by the fine step |
 | **\*** or Ctrl+Enter | Multiply the selected cells by the value box |
+| Ctrl+M | Multiply the selected cells by the ribbon's **Multiply** factor |
 | Shift+I | Interpolate |
 | Shift+V | Interpolate vertically |
 | Shift+H | Interpolate horizontally |
@@ -28,6 +29,7 @@
 | Enter / Esc | Set the typed value / cancel it |
 | Up / Down | Increase / decrease by the fine step |
 | Shift+Up / Shift+Down, Page Up / Page Down | Increase / decrease by the coarse step |
+| Ctrl+M | Multiply by the ribbon's **Multiply** factor |
 | Ctrl+Z / Ctrl+Y | Undo / redo (while typing, Ctrl+Z undoes the typing) |
 
 ## In the main window

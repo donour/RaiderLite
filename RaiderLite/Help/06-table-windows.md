@@ -54,7 +54,8 @@ Revert Point, Copy Value, Table Properties and Close.
 Click the value and type a new one, then press **Enter** to set it or **Esc** to cancel. **Up**
 and **Down** step the value by the fine step, and **Shift+Up**, **Shift+Down**, **Page Up** and
 **Page Down** step it by the coarse step. The **−** and **+** buttons step it by the fine step,
-or by the coarse step with **Shift+click**. The ribbon's **Adjust** commands work on it too.
+or by the coarse step with **Shift+click**. The ribbon's step, **Multiply**
+and **Value** boxes work on it too.
 
 ## Switches and presets {#switches}
 

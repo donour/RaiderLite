@@ -21,7 +21,7 @@ logger.
 - **All table types:** scalars and arrays, curves (2D), maps (3D, including swapped, flipped and
   skipped layouts), switches and bit switches; all storage types (8/16/32-bit integers, float,
   MOVI20/MOVI20S) in either byte order, masks and the Bosch subtract layout.
-- **Editing:** type a value, increment/decrement by fine or coarse steps, multiply, interpolate
+- **Editing:** type a value, increment/decrement by fine or coarse steps, multiply by a factor, interpolate
   (along the axis values), copy and paste (RomRaider's formats and spreadsheet blocks), undo/redo
   and revert. Values snap to what the storage can actually hold, so what you see is what is saved.
 - **Rescale Axis:** give one axis of a curve or map new breakpoints (stretch, even spacing or typed
@@ -80,7 +80,7 @@ The hash shown must match the one on the release page.
 2. **Open** an image (or drop it on the window). RaiderLite picks the matching definition and lists
    its tables by category; type in the filter box to find one.
 3. Click a table to open it, click it again to close it. Select cells and type a value, or use the
-   ribbon's Adjust and Interpolate commands. **Help > Keyboard Shortcuts** lists the keys, and
+   ribbon's step, multiply and interpolate commands. **Help > Keyboard Shortcuts** lists the keys, and
    **F1** opens the help.
 4. **Save** (Ctrl+S) or **Save As** writes the image, updating its checksums.
 5. To keep a history of a car's tunes, use **File > Import Image as New Car** (or **New Car** with the

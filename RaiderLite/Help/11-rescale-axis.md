@@ -5,7 +5,7 @@ ECU looks up the same values as before. Use it to widen a table's range, such as
 RPM axis or moving breakpoints to where you need more resolution, without changing how the
 engine runs today. RomRaider doesn't have this command.
 
-To open it, click **Rescale** in the **Axis** group of the ribbon, or choose **Edit > Rescale
+To open it, click **Rescale Axis** on the ribbon, or choose **Edit > Rescale
 Axis** in a table window. It's available for curves and maps whose axes are stored in the image.
 
 ## The dialog

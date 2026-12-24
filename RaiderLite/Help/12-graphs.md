@@ -6,7 +6,7 @@ or a 3D surface for a map. Graphs are read-only views of the table, drawn with t
 
 ## Showing a graph
 
-- Press **Ctrl+G** in a table window, click **Graph** in the **View** group of the ribbon, or
+- Press **Ctrl+G** in a table window, click **Graph** on the ribbon, or
   choose **View > Graph** in the table window. Do the same again to hide it.
 - To show graphs every time a table opens, tick **Show graphs when opening tables** in
   [Settings](settings).

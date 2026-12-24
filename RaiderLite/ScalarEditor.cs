@@ -170,6 +170,13 @@ public sealed class ScalarEditor : UserControl
                 Step(e.KeyCode == Keys.PageUp ? 1 : -1, coarse: true);
                 e.SuppressKeyPress = true;
                 break;
+            case Keys.M when e.Control:
+                Commit();
+                _form.RunCommand(GridCommand.MultiplyByFactor);
+                RefreshValue();
+                _value.SelectAll();
+                e.SuppressKeyPress = true;
+                break;
             case Keys.Z when e.Control && !_value.Modified:
                 _form.RunCommand(GridCommand.Undo);
                 e.SuppressKeyPress = true;

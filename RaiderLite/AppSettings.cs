@@ -70,6 +70,8 @@ public sealed class AppSettings
     public string DefaultScale { get; set; } = "Metric";
     public bool ScaleHeadersAndData { get; set; } = true;
     public bool ValueLimitWarning { get; set; } = true;
+    /// <summary>The ribbon's Multiply factor.</summary>
+    public double MultiplyFactor { get; set; } = 1.1;
 
     // Table tree
     public bool SortTableTree { get; set; }

@@ -5,8 +5,9 @@ using RaiderLite.Core.Model;
 namespace RaiderLite;
 
 /// <summary>
-/// Ribbon-style command bar: labelled groups of large and small icon buttons. Replaces the
+/// Command bar: two rows of buttons and fields, in groups with a line between them. Replaces the
 /// main toolbar and RomRaider's table toolbar; the table commands act on the active table window.
+/// In a narrow window it shrinks in steps (see <see cref="FitToWidth"/>), so nothing is cut off.
 /// </summary>
 public sealed class RibbonBar : Panel
 {
@@ -19,19 +20,26 @@ public sealed class RibbonBar : Panel
     private static readonly Color Purple = Color.FromArgb(118, 64, 168);
 
     private readonly MainForm _main;
-    private readonly FlowLayoutPanel _groups = new() { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Location = Point.Empty, Padding = new Padding(4, 3, 4, 0), BackColor = Back };
+    private readonly FlowLayoutPanel _groups = new() { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Location = Point.Empty, Padding = new Padding(2, 2, 2, 1), BackColor = Back };
     private readonly ToolStripRenderer _renderer = new RibbonRenderer();
     private readonly float _dpi;
+
+    // How the ribbon gets narrower: each step's changes, made (true) or undone (false) in order.
+    private readonly List<(int Step, Action<bool> Shrink)> _shrinkers = [];
+    private int _step;
+    private int[]? _widths;
 
     private static readonly Color LabelColor = Color.FromArgb(96, 100, 108);
 
     // Adjust group: compact segmented fields (created in BuildAdjustGroup, which knows the DPI).
     private StepField _fineField;
     private StepField _coarseField;
+    private StepField _factorField;
     private StepField _valueField;
 
     private TextBox _fine => _fineField.Box;
     private TextBox _coarse => _coarseField.Box;
+    private TextBox _factor => _factorField.Box;
     private TextBox _value => _valueField.Box;
     private readonly ToolStripComboBox _scale = new() { DropDownStyle = ComboBoxStyle.DropDownList, ToolTipText = "Scaling of the table's values" };
     private readonly ToolStripComboBox _xScale = new() { DropDownStyle = ComboBoxStyle.DropDownList, ToolTipText = "Scaling of the X axis (the axis of a 2D table)" };
@@ -65,7 +73,6 @@ public sealed class RibbonBar : Panel
         BuildEditGroup();
         BuildAdjustGroup();
         BuildInterpolateGroup();
-        BuildAxisGroup();
         BuildViewGroup();
         BuildToolsGroup();
 
@@ -73,24 +80,88 @@ public sealed class RibbonBar : Panel
         _coarse.Leave += (_, _) => StoreIncrements();
         _fine.KeyDown += IncrementBoxKeyDown;
         _coarse.KeyDown += IncrementBoxKeyDown;
+        _factor.Leave += (_, _) => StoreFactor();
+        _factor.KeyDown += FactorKeyDown;
         _value.KeyDown += ValueKeyDown;
         _scale.SelectedIndexChanged += (_, _) => ScaleSelected(_scale, _form?.Table);
         _xScale.SelectedIndexChanged += (_, _) => ScaleSelected(_xScale, XAxis(_form));
         _yScale.SelectedIndexChanged += (_, _) => ScaleSelected(_yScale, (_form?.Table as Table3D)?.YAxis);
 
-        EqualizeGroupHeights();
         Bind(null);
         UpdateState(null);
     }
 
-    /// <summary>Gives every group the same content height so the captions line up.</summary>
-    private void EqualizeGroupHeights()
+    // ----- fitting the window -----
+
+    protected override void OnSizeChanged(EventArgs e)
     {
-        var groups = _groups.Controls.OfType<RibbonGroup>().ToList();
-        int height = groups.Max(g => g.Content.GetPreferredSize(Size.Empty).Height);
-        foreach (var g in groups)
-            g.Content.MinimumSize = new Size(0, height);
+        base.OnSizeChanged(e);
+        FitToWidth();
     }
+
+    protected override void OnVisibleChanged(EventArgs e)
+    {
+        base.OnVisibleChanged(e);
+        FitToWidth();
+    }
+
+    protected override void OnDpiChangedAfterParent(EventArgs e)
+    {
+        base.OnDpiChangedAfterParent(e);
+        FitToWidth();
+    }
+
+    /// <summary>
+    /// Shrinks the ribbon no more than its width needs: first the labels of the most familiar icons
+    /// go, then the axis scaling lists (table windows have them too), then the other labels.
+    /// </summary>
+    private void FitToWidth()
+    {
+        // Hiding a control isn't laid out until the window is shown, so there's nothing to measure before.
+        if (_shrinkers.Count == 0 || !Visible || ClientSize.Width <= 0)
+            return;
+        // Measured again when the text size has changed since (another monitor or display scale).
+        if (_widths == null || _widths[_step] != _groups.GetPreferredSize(Size.Empty).Width)
+            _widths = MeasureSteps();
+        int step = Array.FindIndex(_widths, w => w <= ClientSize.Width);
+        ShrinkTo(step < 0 ? _widths.Length - 1 : step);
+    }
+
+    /// <summary>The ribbon's width at each step, from full size to smallest.</summary>
+    private int[] MeasureSteps()
+    {
+        var widths = new int[_shrinkers.Max(s => s.Step) + 1];
+        for (int step = 0; step < widths.Length; step++)
+        {
+            ShrinkTo(step);
+            widths[step] = _groups.GetPreferredSize(Size.Empty).Width;
+        }
+        return widths;
+    }
+
+    private void ShrinkTo(int step)
+    {
+        if (step == _step)
+            return;
+        _groups.SuspendLayout();
+        foreach (var (at, shrink) in _shrinkers)
+        {
+            if (at <= step != at <= _step)
+                shrink(at <= step);
+        }
+        _step = step;
+        _groups.ResumeLayout();
+    }
+
+    /// <summary>Shows only the icons of <paramref name="items"/> from <paramref name="step"/> on; their tooltips still name them.</summary>
+    private void DropLabels(int step, params ToolStripItem[] items) => _shrinkers.Add((step, shrink =>
+    {
+        foreach (var item in items)
+            item.DisplayStyle = shrink ? ToolStripItemDisplayStyle.Image : ToolStripItemDisplayStyle.ImageAndText;
+    }));
+
+    /// <summary>Hides <paramref name="control"/> from <paramref name="step"/> on.</summary>
+    private void Hide(int step, Control control) => _shrinkers.Add((step, shrink => control.Visible = !shrink));
 
     protected override void OnPaint(PaintEventArgs e)
     {
@@ -105,40 +176,43 @@ public sealed class RibbonBar : Panel
 
     private void BuildImageGroup()
     {
-        var g = AddGroup("Image");
-        var big = Strip(large: true);
-        big.Items.Add(Large("Open", IconFont.Open, "Open an image (Ctrl+O)", async () => await _main.OpenImageDialogAsync(), Accent));
-        big.Items.Add(Large("Save", IconFont.Save, "Save the image (Ctrl+S)", () => _main.SaveRom(_main.CurrentRom, saveAs: false), Accent, _romItems));
-        g.Controls.Add(big);
+        var open = Button("Open", IconFont.Open, "Open an image (Ctrl+O)", async () => await _main.OpenImageDialogAsync(), null, Accent);
+        var save = Button("Save", IconFont.Save, "Save the image (Ctrl+S)", () => _main.SaveRom(_main.CurrentRom, saveAs: false), _romItems, Accent);
+        var saveAs = Button("Save As", IconFont.SaveAs, "Save the image under a new name (Ctrl+Shift+S)", () => _main.SaveRom(_main.CurrentRom, saveAs: true), _romItems);
+        var close = Button("Close", IconFont.Close, "Close the image", () => _main.CloseRom(_main.CurrentRom), _romItems);
+        var revision = Button("New Revision", IconFont.NewRevision, "Make a new revision from this one (Ctrl+Shift+N)", async () => await _main.NewRevisionAsync(), null, Green);
+        var compare = Button("Compare", IconFont.Compare, "Compare images: list the tables that differ between two open images", () => _main.ShowCompareImages(), null);
         // Image properties stay in the File menu and the image's context menu.
-        g.Controls.Add(Column(
-            Small("New Revision", IconFont.NewRevision, "Make a new revision from this one (Ctrl+Shift+N)", async () => await _main.NewRevisionAsync(), null, Green),
-            Small("Save As", IconFont.SaveAs, "Save the image under a new name (Ctrl+Shift+S)", () => _main.SaveRom(_main.CurrentRom, saveAs: true), _romItems),
-            Small("Close", IconFont.Close, "Close the image", () => _main.CloseRom(_main.CurrentRom), _romItems)));
+        AddGroup("Image",
+            Column(Row(open), Row(save)),
+            Column(Row(saveAs), Row(close)),
+            Column(Row(revision), Row(compare)));
+        DropLabels(1, open, save, saveAs, close);
+        DropLabels(5, revision, compare);
     }
 
     [MemberNotNull(nameof(_undo), nameof(_redo))]
     private void BuildEditGroup()
     {
-        var g = AddGroup("Edit");
-        var big = Strip(large: true);
-        _undo = Large("Undo", IconFont.Undo, "Undo (Ctrl+Z)", () => _main.Undo(_main.CurrentRom), IconColor);
-        _redo = Large("Redo", IconFont.Redo, "Redo (Ctrl+Y)", () => _main.Redo(_main.CurrentRom), IconColor);
-        big.Items.Add(_undo);
-        big.Items.Add(_redo);
-        g.Controls.Add(big);
-        g.Controls.Add(Column(
-            SmallSplit("Copy", IconFont.Copy, "Copy the selected cells (Ctrl+C)", () => _form?.CopySelection(),
-                ("Copy Whole Table", () => _form?.CopyTable())),
-            Small("Paste", IconFont.Paste, "Paste into the table at the selection (Ctrl+V)", () => _form?.Paste(), _tableItems),
-            SmallSplit("Revert", IconFont.Revert, "Revert the selected cells to their original values", () => _form?.RunEdit("Revert selected", t => t.UndoSelected()),
-                ("Revert Whole Table", () => _form?.RunEdit("Revert table", t => t.UndoAll())))));
+        _undo = Button("Undo", IconFont.Undo, "Undo (Ctrl+Z)", () => _main.Undo(_main.CurrentRom), null);
+        _redo = Button("Redo", IconFont.Redo, "Redo (Ctrl+Y)", () => _main.Redo(_main.CurrentRom), null);
+        var copy = SplitButton("Copy", IconFont.Copy, "Copy the selected cells (Ctrl+C)", () => _form?.CopySelection(),
+            ("Copy Whole Table", () => _form?.CopyTable()));
+        var paste = Button("Paste", IconFont.Paste, "Paste into the table at the selection (Ctrl+V)", () => _form?.Paste(), _tableItems);
+        var revert = SplitButton("Revert", IconFont.Revert, "Revert the selected cells to their original values", () => _form?.RunEdit("Revert selected", t => t.UndoSelected()),
+            ("Revert Whole Table", () => _form?.RunEdit("Revert table", t => t.UndoAll())));
+        var select = Button("Select Data", IconFont.SelectAll, "Select every data cell (click the table's top-left corner, or Ctrl+A for everything)", () => _form?.Grid?.SelectAllData(), _gridItems);
+        AddGroup("Edit",
+            Column(Row(_undo), Row(_redo)),
+            Column(Row(copy), Row(paste)),
+            Column(Row(revert), Row(select)));
+        DropLabels(2, _undo, _redo, copy, paste);
+        DropLabels(6, revert, select);
     }
 
-    [MemberNotNull(nameof(_fineField), nameof(_coarseField), nameof(_valueField))]
+    [MemberNotNull(nameof(_fineField), nameof(_coarseField), nameof(_factorField), nameof(_valueField))]
     private void BuildAdjustGroup()
     {
-        var g = AddGroup("Adjust");
         int height = Px(22), button = Px(20), icon = Px(12);
 
         // [ - | step | + ]: the step is editable; the buttons apply it to the selected cells.
@@ -149,6 +223,12 @@ public sealed class RibbonBar : Panel
         _coarseField = new StepField(Px(34), height, button) { ToolTipText = "Coarse step (editable)" };
         _coarseField.AddButton(left: true, IconFont.Render(IconFont.Minus, icon, Red), "Decrease by the coarse step  ( _  or  Ctrl+Down )", () => Run(GridCommand.DecrementCoarse));
         _coarseField.AddButton(left: false, IconFont.Render(IconFont.Plus, icon, Green), "Increase by the coarse step  ( +  or  Ctrl+Up )", () => Run(GridCommand.IncrementCoarse));
+
+        // [ factor | × ]: a factor of its own, so it stays put while other values are typed.
+        // Its box is wider by the button it has fewer than the value field, so the two line up.
+        _factorField = new StepField(Px(56) + button + 1, height, button) { ToolTipText = "Factor to multiply by (editable)" };
+        _factorField.AddButton(left: false, IconFont.Render(IconFont.Multiply, icon, Accent), "Multiply the selected cells by the factor  ( Ctrl+M )", () => Run(GridCommand.MultiplyByFactor));
+        _factor.Text = AppSettings.Current.MultiplyFactor.ToString(CultureInfo.CurrentCulture);
 
         // [ value | set | multiply ]
         _valueField = new StepField(Px(56), height, button)
@@ -161,174 +241,115 @@ public sealed class RibbonBar : Panel
         // Steps sit centred between their buttons.
         _fine.TextAlign = _coarse.TextAlign = HorizontalAlignment.Center;
 
-        g.Controls.Add(Rows(
-            FieldRow("Fine", _fineField),
-            FieldRow("Coarse", _coarseField),
-            FieldRow("Value", _valueField)));
+        AddGroup("Adjust",
+            Column(FieldRow("Fine", 42, _fineField), FieldRow("Coarse", 42, _coarseField)),
+            Column(FieldRow("Multiply", 52, _factorField), FieldRow("Value", 52, _valueField)));
     }
 
     /// <summary>A gray label followed by a field; the field is enabled with the table commands.</summary>
-    private ToolStrip FieldRow(string label, StepField field)
+    private ToolStrip FieldRow(string label, int labelWidth, StepField field)
     {
-        var row = Strip(large: false);
-        row.Padding = new Padding(0, 1, 0, 1);
-        row.Items.Add(RowLabel(label));
-        var host = new ToolStripControlHost(field) { AutoSize = false, Size = field.Size, Margin = new Padding(0, 1, 0, 1) };
-        row.Items.Add(host);
+        var host = new ToolStripControlHost(field) { AutoSize = false, Size = field.Size, Margin = new Padding(0, Px(1), Px(2), Px(1)) };
         _tableItems.Add(host);
-        return row;
-    }
-
-    private void BuildInterpolateGroup()
-    {
-        var g = AddGroup("Interpolate");
-        g.Controls.Add(Column(
-            Small("Both", IconFont.Interpolate, "Interpolate the selection in both directions (Shift+I)", () => Run(GridCommand.Interpolate), _gridItems, Purple),
-            Small("Vertical", IconFont.Vertical, "Interpolate down the columns of the selection (Shift+V)", () => Run(GridCommand.VerticalInterpolate), _gridItems, Purple),
-            Small("Horizontal", IconFont.Horizontal, "Interpolate along the rows of the selection (Shift+H)", () => Run(GridCommand.HorizontalInterpolate), _gridItems, Purple)));
+        return Row(RowLabel(label, labelWidth), host);
     }
 
     [MemberNotNull(nameof(_rescale))]
-    private void BuildAxisGroup()
+    private void BuildInterpolateGroup()
     {
-        var g = AddGroup("Axis");
-        var big = Strip(large: true);
-        _rescale = Large("Rescale", IconFont.Rescale, "Rescale an axis: new breakpoints, with the data resampled so lookups stay the same", () => _form?.RescaleAxis(), Purple);
-        big.Items.Add(_rescale);
-        g.Controls.Add(big);
+        var both = Button("Interpolate", IconFont.Interpolate, "Interpolate the selection in both directions (Shift+I)", () => Run(GridCommand.Interpolate), _gridItems, Purple);
+        var vertical = Button("Vertical", IconFont.Vertical, "Interpolate down the columns of the selection (Shift+V)", () => Run(GridCommand.VerticalInterpolate), _gridItems, Purple);
+        var horizontal = Button("Horizontal", IconFont.Horizontal, "Interpolate along the rows of the selection (Shift+H)", () => Run(GridCommand.HorizontalInterpolate), _gridItems, Purple);
+        // The arrows say enough next to Interpolate.
+        vertical.DisplayStyle = horizontal.DisplayStyle = ToolStripItemDisplayStyle.Image;
+        _rescale = Button("Rescale Axis", IconFont.Rescale, "Rescale an axis: new breakpoints, with the data resampled so lookups stay the same", () => _form?.RescaleAxis(), null, Purple);
+        AddGroup("Interpolate", Column(Row(both, vertical, horizontal), Row(_rescale)));
+        DropLabels(7, both, _rescale);
     }
 
     [MemberNotNull(nameof(_xScaleLabel), nameof(_yScaleLabel), nameof(_showChanges), nameof(_graph))]
     private void BuildViewGroup()
     {
-        var g = AddGroup("View");
         _scale.Width = _xScale.Width = _yScale.Width = Px(118);
-
-        var valuesRow = Strip(large: false);
-        valuesRow.Items.Add(RowLabel("Values"));
-        valuesRow.Items.Add(_scale);
         _tableItems.Add(_scale);
+        _xScaleLabel = RowLabel("X axis", 42);
+        _yScaleLabel = RowLabel("Y axis", 42);
+        _graph = Button("Graph", IconFont.Chart, "Show or hide the graph of this table (Ctrl+G)", () => _form?.ToggleGraph(), null);
+        _showChanges = Button("Changes", IconFont.History, "Show changes: the differences from the original values instead of the values", () => _form?.ToggleShowChanges(), _gridItems);
 
-        var xRow = Strip(large: false);
-        _xScaleLabel = RowLabel("X axis");
-        xRow.Items.Add(_xScaleLabel);
-        xRow.Items.Add(_xScale);
-
-        var yRow = Strip(large: false);
-        _yScaleLabel = RowLabel("Y axis");
-        yRow.Items.Add(_yScaleLabel);
-        yRow.Items.Add(_yScale);
-        g.Controls.Add(Rows(valuesRow, xRow, yRow));
-
-        _showChanges = Small("Changes", IconFont.History, "Show differences from the original values instead of the values", () => _form?.ToggleShowChanges(), _gridItems);
-        _graph = Small("Graph", IconFont.Chart, "Show or hide the graph of this table (Ctrl+G)", () => _form?.ToggleGraph(), null);
-        g.Controls.Add(Column(
-            _graph,
-            _showChanges,
-            Small("Select Data", IconFont.SelectAll, "Select every data cell (click the table's top-left corner, or Ctrl+A for everything)", () => _form?.Grid?.SelectAllData(), _gridItems)));
+        var values = Row(RowLabel("Values", 42), _scale);
+        var axes = Column(Row(_xScaleLabel, _xScale), Row(_yScaleLabel, _yScale));
+        AddGroup("View", Column(values, Row(_graph, _showChanges)), axes);
+        Hide(4, axes);
+        Hide(8, values);
+        DropLabels(8, _graph, _showChanges);
     }
 
     private void BuildToolsGroup()
     {
-        var g = AddGroup("Tools");
-        g.Controls.Add(Column(
-            Small("Definitions", IconFont.Library, "Choose the definition files used to recognise images", () => _main.ShowDefinitionManager(), null, Accent),
-            Small("Compare", IconFont.Compare, "Compare images: list the tables that differ between two open images", () => _main.ShowCompareImages(), null),
-            Small("Settings", IconFont.Settings, "Editor settings", () => _main.ShowSettings(), null)));
+        var definitions = Button("Definitions", IconFont.Library, "Definition Manager: choose the definition files used to recognise images", () => _main.ShowDefinitionManager(), null, Accent);
+        var settings = Button("Settings", IconFont.Settings, "Editor settings", () => _main.ShowSettings(), null);
+        AddGroup("Tools", Column(Row(definitions), Row(settings)));
+        DropLabels(3, definitions, settings);
     }
 
     // ----- building blocks -----
 
-    private FlowLayoutPanel AddGroup(string caption)
+    /// <summary>Adds a group of columns; its name is only for assistive technology.</summary>
+    private void AddGroup(string name, params Control[] columns)
     {
-        var group = new RibbonGroup(caption, Line) { Margin = new Padding(0, 0, 2, 0) };
+        var group = new RibbonGroup(Line) { AccessibleName = name };
+        group.Controls.AddRange(columns);
         _groups.Controls.Add(group);
-        return group.Content;
     }
 
-    private ToolStrip Strip(bool large, bool vertical = false) => new()
+    /// <summary>The ribbon's two rows, one above the other.</summary>
+    private static FlowLayoutPanel Column(ToolStrip top, ToolStrip bottom)
     {
-        GripStyle = ToolStripGripStyle.Hidden,
-        Renderer = _renderer,
-        Dock = DockStyle.None,
-        AutoSize = true,
-        CanOverflow = false,
-        LayoutStyle = vertical ? ToolStripLayoutStyle.VerticalStackWithOverflow : ToolStripLayoutStyle.HorizontalStackWithOverflow,
-        BackColor = Back,
-        ImageScalingSize = large ? new Size(Px(32), Px(32)) : new Size(Px(16), Px(16)),
-        Padding = new Padding(0),
-        Margin = new Padding(1, 0, 1, 0),
-        ShowItemToolTips = true,
-        TabStop = false,
-    };
+        var panel = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = new Padding(0), Padding = new Padding(0), BackColor = Back };
+        panel.Controls.Add(top);
+        panel.Controls.Add(bottom);
+        return panel;
+    }
 
-    private Control Column(params ToolStripItem[] items)
+    /// <summary>One row of a column. Every row has the same height, so they line up across the ribbon.</summary>
+    private ToolStrip Row(params ToolStripItem[] items)
     {
-        var strip = Strip(large: false, vertical: true);
+        var strip = new ToolStrip
+        {
+            GripStyle = ToolStripGripStyle.Hidden,
+            Renderer = _renderer,
+            Dock = DockStyle.None,
+            AutoSize = true,
+            MinimumSize = new Size(0, Px(25)),
+            MaximumSize = new Size(0, Px(25)),
+            CanOverflow = false,
+            LayoutStyle = ToolStripLayoutStyle.HorizontalStackWithOverflow,
+            BackColor = Back,
+            ImageScalingSize = new Size(Px(16), Px(16)),
+            Padding = new Padding(0),
+            Margin = new Padding(1, 0, 1, 0),
+            ShowItemToolTips = true,
+            TabStop = false,
+        };
         strip.Items.AddRange(items);
         return strip;
     }
 
-    private static Control Rows(params ToolStrip[] rows)
+    private ToolStripButton Button(string text, char glyph, string tip, Action action, List<ToolStripItem>? list, Color? color = null)
     {
-        var panel = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = new Padding(0), Padding = new Padding(0), BackColor = Back };
-        foreach (var row in rows)
-            panel.Controls.Add(row);
-        return panel;
-    }
-
-    private ToolStripButton Large(string text, char glyph, string tip, Action action, Color color, List<ToolStripItem>? list = null)
-    {
-        var button = new ToolStripButton(text)
-        {
-            Image = IconFont.Render(glyph, Px(32), color),
-            ImageScaling = ToolStripItemImageScaling.None,
-            TextImageRelation = TextImageRelation.ImageAboveText,
-            DisplayStyle = ToolStripItemDisplayStyle.ImageAndText,
-            ToolTipText = tip,
-            AutoToolTip = false,
-            Padding = new Padding(Px(4), Px(4), Px(4), Px(3)),
-            Margin = new Padding(1, 1, 1, 0),
-        };
+        var button = new ToolStripButton();
+        SetUp(button, text, glyph, tip, color);
         button.Click += (_, _) => action();
         list?.Add(button);
         return button;
     }
 
-    private ToolStripButton Small(string text, char glyph, string tip, Action action, List<ToolStripItem>? list, Color? color = null)
+    /// <summary>A button with a drop-down of related commands.</summary>
+    private ToolStripSplitButton SplitButton(string text, char glyph, string tip, Action action, params (string Text, Action Action)[] more)
     {
-        var button = new ToolStripButton(text)
-        {
-            Image = IconFont.Render(glyph, Px(16), color ?? IconColor),
-            ImageScaling = ToolStripItemImageScaling.None,
-            TextImageRelation = TextImageRelation.ImageBeforeText,
-            DisplayStyle = ToolStripItemDisplayStyle.ImageAndText,
-            ImageAlign = ContentAlignment.MiddleLeft,
-            TextAlign = ContentAlignment.MiddleLeft,
-            ToolTipText = tip,
-            AutoToolTip = false,
-            Padding = new Padding(Px(2), Px(2), Px(4), Px(2)),
-        };
-        button.Click += (_, _) => action();
-        list?.Add(button);
-        return button;
-    }
-
-    /// <summary>A small button with a drop-down of related commands.</summary>
-    private ToolStripSplitButton SmallSplit(string text, char glyph, string tip, Action action, params (string Text, Action Action)[] more)
-    {
-        var button = new ToolStripSplitButton(text)
-        {
-            Image = IconFont.Render(glyph, Px(16), IconColor),
-            ImageScaling = ToolStripItemImageScaling.None,
-            TextImageRelation = TextImageRelation.ImageBeforeText,
-            DisplayStyle = ToolStripItemDisplayStyle.ImageAndText,
-            ImageAlign = ContentAlignment.MiddleLeft,
-            TextAlign = ContentAlignment.MiddleLeft,
-            ToolTipText = tip,
-            AutoToolTip = false,
-            Padding = new Padding(Px(2), Px(2), Px(2), Px(2)),
-        };
+        var button = new ToolStripSplitButton();
+        SetUp(button, text, glyph, tip, null);
         button.ButtonClick += (_, _) => action();
         foreach (var (itemText, itemAction) in more)
             button.DropDownItems.Add(itemText, null, (_, _) => itemAction());
@@ -336,26 +357,26 @@ public sealed class RibbonBar : Panel
         return button;
     }
 
-    private ToolStripButton Icon(char glyph, string tip, Action action, Color color, string? text = null, List<ToolStripItem>? list = null)
+    private void SetUp(ToolStripItem button, string text, char glyph, string tip, Color? color)
     {
-        var button = text == null
-            ? new ToolStripButton { DisplayStyle = ToolStripItemDisplayStyle.Image }
-            : new ToolStripButton(text) { DisplayStyle = ToolStripItemDisplayStyle.ImageAndText, TextImageRelation = TextImageRelation.ImageBeforeText };
-        button.Image = IconFont.Render(glyph, Px(16), color);
+        button.Text = text;
+        button.Image = IconFont.Render(glyph, Px(16), color ?? IconColor);
         button.ImageScaling = ToolStripItemImageScaling.None;
-        button.ToolTipText = tip;
+        button.TextImageRelation = TextImageRelation.ImageBeforeText;
+        button.DisplayStyle = ToolStripItemDisplayStyle.ImageAndText;
+        button.ImageAlign = ContentAlignment.MiddleLeft;
+        button.TextAlign = ContentAlignment.MiddleLeft;
         button.AutoToolTip = false;
-        button.Padding = new Padding(Px(2));
-        button.Click += (_, _) => action();
-        (list ?? _tableItems).Add(button);
-        return button;
+        button.ToolTipText = tip;
+        button.Padding = new Padding(Px(3), 0, Px(3), 0);
+        button.Margin = new Padding(0, Px(1), 0, Px(1));
     }
 
     /// <summary>A plain gray caption: visibly different from the bordered controls next to it.</summary>
-    private ToolStripLabel RowLabel(string text) => new(text)
+    private ToolStripLabel RowLabel(string text, int width) => new(text)
     {
         AutoSize = false,
-        Width = Px(44),
+        Width = Px(width),
         TextAlign = ContentAlignment.MiddleLeft,
         ForeColor = LabelColor,
     };
@@ -365,6 +386,8 @@ public sealed class RibbonBar : Panel
     public double FineIncrement => ParseOr(_fine.Text, _form?.Table.CurrentScale.FineIncrement ?? 1);
 
     public double CoarseIncrement => ParseOr(_coarse.Text, _form?.Table.CurrentScale.CoarseIncrement ?? 1);
+
+    public string FactorText => _factor.Text;
 
     public string ValueText => _value.Text;
 
@@ -483,6 +506,30 @@ public sealed class RibbonBar : Panel
         }
     }
 
+    /// <summary>Keeps the typed factor for next time; one that isn't a number is put back.</summary>
+    private void StoreFactor()
+    {
+        if (ValueFormatter.TryParse(_factor.Text, out var factor) && double.IsFinite(factor))
+            AppSettings.Current.MultiplyFactor = factor;
+        else
+            _factor.Text = AppSettings.Current.MultiplyFactor.ToString(CultureInfo.CurrentCulture);
+    }
+
+    private void FactorKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.KeyData == (Keys.Control | Keys.M))
+        {
+            Run(GridCommand.MultiplyByFactor);
+            e.SuppressKeyPress = true;
+        }
+        else if (e.KeyCode is Keys.Enter or Keys.Escape)
+        {
+            StoreFactor();
+            e.SuppressKeyPress = true;
+            _form?.Grid?.Focus();
+        }
+    }
+
     /// <summary>Starts typing a value: called when a number key is pressed in a table.</summary>
     public void BeginValueEntry(char first)
     {
@@ -518,54 +565,28 @@ public sealed class RibbonBar : Panel
 
     // ----- visuals -----
 
-    /// <summary>A ribbon group: its controls above a caption, with a divider on the right.</summary>
-    private sealed class RibbonGroup : TableLayoutPanel
+    /// <summary>A group of columns with a dividing line on its right.</summary>
+    private sealed class RibbonGroup : FlowLayoutPanel
     {
         private readonly Color _line;
 
-        public RibbonGroup(string caption, Color line)
+        public RibbonGroup(Color line)
         {
             _line = line;
             AutoSize = true;
             AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            WrapContents = false;
             BackColor = Back;
-            Padding = new Padding(4, 0, 8, 0);
-            ColumnCount = 1;
-            RowCount = 2;
-            ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-            RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            Margin = new Padding(0, 0, 3, 0);
+            Padding = new Padding(1, 0, 5, 0);
             DoubleBuffered = true;
-            Content.BackColor = Back;
-            var label = new Label
-            {
-                Text = caption,
-                Dock = DockStyle.Fill,
-                AutoSize = false,
-                Height = 17,
-                Margin = new Padding(0),
-                TextAlign = ContentAlignment.MiddleCenter,
-                ForeColor = Color.FromArgb(96, 100, 108),
-                Font = UiFonts.Small,
-            };
-            Controls.Add(Content, 0, 0);
-            Controls.Add(label, 0, 1);
         }
-
-        public FlowLayoutPanel Content { get; } = new()
-        {
-            AutoSize = true,
-            AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            WrapContents = false,
-            Margin = new Padding(0),
-            Padding = new Padding(0),
-        };
 
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
             using var pen = new Pen(_line);
-            e.Graphics.DrawLine(pen, Width - 1, 4, Width - 1, Height - 5);
+            e.Graphics.DrawLine(pen, Width - 1, 3, Width - 1, Height - 4);
         }
     }
 

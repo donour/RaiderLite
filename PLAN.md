@@ -73,7 +73,7 @@ RaiderLite.slnx
 
 ### Editing (table window + table toolbar)
 - Select cells (mouse drag, shift/ctrl, keyboard). Type a number → "set value" box → Enter applies to selection.
-- Increment/decrement fine & coarse (`+ _ [ ] Ctrl+↑↓ Ctrl+Shift+↑↓`), multiply (`*`, Ctrl+Enter).
+- Increment/decrement fine & coarse (`+ _ [ ] Ctrl+↑↓ Ctrl+Shift+↑↓`), multiply by the value box (`*`, Ctrl+Enter) or by the ribbon's kept factor (Ctrl+M).
 - Interpolate (Shift+I), vertical (Shift+V), horizontal (Shift+H), axis-aware like RomRaider.
 - Real↔raw via expression / to_byte; approximation search when to_byte is missing.
 - Scale selector per table (switches axes to the same category when possible).
@@ -99,7 +99,7 @@ RaiderLite.slnx
 3. Checksums, compare, undo stack, properties dialogs, settings/definition manager. — done (first pass)
 
 ## Status / notes
-- `dotnet test` runs 390 tests, all self-contained (inline definitions and synthetic images), so they
+- `dotnet test` runs 391 tests, all self-contained (inline definitions and synthetic images), so they
   run the same locally and on GitHub Actions.
 - Settings live in `%APPDATA%\RaiderLite\settings.json`; `RAIDERLITE_SETTINGS` overrides the path.
 - Image paths passed on the command line (or dropped on the window) are opened.
@@ -107,7 +107,7 @@ RaiderLite.slnx
   base's to_byte; the table-name address lookup isn't applied to axes; masked writes honour little-endian;
   the approximation search returns its best match; preset values handle 32-bit/signed data; an
   unparsable to_byte falls back to approximation instead of failing.
-- Rescale Axis (not in RomRaider; Edit menu of a table window, or Axis > Rescale on the ribbon):
+- Rescale Axis (not in RomRaider; Edit menu of a table window, or Rescale Axis on the ribbon):
   new breakpoints for one axis of a curve or map (stretch from the first breakpoint, even spacing,
   or typed), with the data resampled so ECU-style lookups (linear between breakpoints, clamped at
   the ends) give the same values at every new breakpoint. Beyond the old range the edge values are

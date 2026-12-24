@@ -5,7 +5,7 @@ another image. It can also list every table that differs between two images.
 
 ## Showing your changes
 
-Click **Changes** in the **View** group of the ribbon, or choose **Compare > Show Changes** in a
+Click **Changes** on the ribbon, or choose **Compare > Show Changes** in a
 table window. The cells then show how far each value is from its original value, and cells that
 haven't changed are grey. Click **Changes** again, or choose **Compare > Off**, to show the
 values again.

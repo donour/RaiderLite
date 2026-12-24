@@ -27,7 +27,7 @@ Select cells with the mouse or keyboard, then do one of these:
 
 - Type a number and press **Enter** to set the cells to it.
 - Press **+** or **_** (or Ctrl+Up and Ctrl+Down) to step them up or down.
-- Use the ribbon's **Adjust** and **Interpolate** commands.
+- Use the ribbon's **Fine**, **Coarse**, **Multiply** and **Interpolate** commands.
 
 A changed cell gets a coloured border: red if its value went up, blue if it went down. Ctrl+Z
 undoes a change. See [Editing values](editing).

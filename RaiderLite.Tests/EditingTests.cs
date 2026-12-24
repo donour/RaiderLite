@@ -27,6 +27,26 @@ public class EditingTests
     }
 
     [Fact]
+    public void MultiplyScalesOnlyTheSelectionAsOneUndoStep()
+    {
+        var rom = Load();
+        var original = (byte[])rom.Binary.Clone();
+        var curve = (Table2D)rom.GetTable("Curve")!;
+        var before = curve.Cells.Select(c => c.RealValue).ToArray();
+        curve.Cells[1].IsSelected = curve.Cells[2].IsSelected = true;
+        using (rom.History.Begin("Multiply by 1.1"))
+            curve.Multiply(1.1);
+        Assert.Equal(before[0], curve.Cells[0].RealValue);
+        // Stored in steps of 0.5, so the result is within half a step.
+        Assert.InRange(curve.Cells[1].RealValue, before[1] * 1.1 - 0.25, before[1] * 1.1 + 0.25);
+        Assert.InRange(curve.Cells[2].RealValue, before[2] * 1.1 - 0.25, before[2] * 1.1 + 0.25);
+        Assert.True(curve.Cells[2].RealValue > before[2]);
+        rom.History.Undo();
+        Assert.Equal(original, rom.Binary);
+        Assert.False(rom.History.CanUndo);
+    }
+
+    [Fact]
     public void IncrementAlwaysMovesAtLeastOneStep()
     {
         var rom = Load();

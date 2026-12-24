@@ -8,8 +8,8 @@ Switching changes only how the values are shown and typed. The image is never ch
 
 - Click the caption under a table's data (it shows "Values: units ▾") and choose a scaling.
 - Click an axis caption to choose that axis's scaling.
-- Or use the **View** group on the ribbon: **Values**, **X axis** and **Y axis** list the active
-  table's scalings. A list is disabled when there's only one to choose from.
+- Or use the ribbon: **Values**, **X axis** and **Y axis** list the active table's scalings. A list
+  is disabled when there's only one to choose from, and hidden when the window is too narrow for it.
 
 A scaling named **Raw value** shows the stored numbers themselves, before any conversion. It's
 only there if the definition gives the table one.
