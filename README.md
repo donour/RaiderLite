@@ -32,6 +32,8 @@ logger.
   list every table that differs between two images.
 - **Checksums:** recalculated on save (STD, ALT, ALT2, BYTEXOR, COPY, Motronic single/double,
   E38 PCM, Subaru "Checksum Fix").
+- **Set CRC:** give an image a chosen CRC-16 by changing two unused bytes; for Lotus calibrations,
+  the CRC the ECU checks and reports as its CVN.
 - **Graphs:** optional read-only line graphs and 3D surfaces of curves and maps, GPU-accelerated
   with Direct2D (off by default; turn on in Settings or press Ctrl+G in a table).
 - **Tune history:** keep each car's calibrations as numbered revisions in a tune library folder,

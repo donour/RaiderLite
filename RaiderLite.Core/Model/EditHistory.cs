@@ -6,7 +6,24 @@ namespace RaiderLite.Core.Model;
 /// </summary>
 public sealed class EditHistory
 {
-    private readonly record struct Change(DataCell Cell, double Old, double New);
+    private abstract record Change
+    {
+        public abstract void Undo();
+        public abstract void Redo();
+    }
+
+    private sealed record CellChange(DataCell Cell, double Old, double New) : Change
+    {
+        public override void Undo() => Cell.RestoreBinValue(Old);
+        public override void Redo() => Cell.RestoreBinValue(New);
+    }
+
+    /// <summary>Bytes written directly (<see cref="Rom.WriteBytes"/>), which no table need cover.</summary>
+    private sealed record BytesChange(Rom Rom, int Address, byte[] Old, byte[] New) : Change
+    {
+        public override void Undo() => Rom.RestoreBytes(Address, Old);
+        public override void Redo() => Rom.RestoreBytes(Address, New);
+    }
 
     private sealed class Step(string name)
     {
@@ -58,15 +75,19 @@ public sealed class EditHistory
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    internal void Record(DataCell cell, double oldValue, double newValue)
+    internal void Record(DataCell cell, double oldValue, double newValue) => Record(new CellChange(cell, oldValue, newValue));
+
+    internal void Record(Rom rom, int address, byte[] oldBytes, byte[] newBytes) => Record(new BytesChange(rom, address, oldBytes, newBytes));
+
+    private void Record(Change change)
     {
         if (_open != null)
         {
-            _open.Changes.Add(new Change(cell, oldValue, newValue));
+            _open.Changes.Add(change);
             return;
         }
         var step = new Step("Edit");
-        step.Changes.Add(new Change(cell, oldValue, newValue));
+        step.Changes.Add(change);
         Push(step);
     }
 
@@ -77,7 +98,7 @@ public sealed class EditHistory
         var step = _undo[^1];
         _undo.RemoveAt(_undo.Count - 1);
         for (int i = step.Changes.Count - 1; i >= 0; i--)
-            step.Changes[i].Cell.RestoreBinValue(step.Changes[i].Old);
+            step.Changes[i].Undo();
         _redo.Push(step);
         Changed?.Invoke(this, EventArgs.Empty);
     }
@@ -87,7 +108,7 @@ public sealed class EditHistory
         if (!_redo.TryPop(out var step))
             return;
         foreach (var change in step.Changes)
-            change.Cell.RestoreBinValue(change.New);
+            change.Redo();
         _undo.Add(step);
         Changed?.Invoke(this, EventArgs.Empty);
     }

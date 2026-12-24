@@ -99,7 +99,7 @@ RaiderLite.slnx
 3. Checksums, compare, undo stack, properties dialogs, settings/definition manager. — done (first pass)
 
 ## Status / notes
-- `dotnet test` runs 322 tests, all self-contained (inline definitions and synthetic images), so they
+- `dotnet test` runs 390 tests, all self-contained (inline definitions and synthetic images), so they
   run the same locally and on GitHub Actions.
 - Settings live in `%APPDATA%\RaiderLite\settings.json`; `RAIDERLITE_SETTINGS` overrides the path.
 - Image paths passed on the command line (or dropped on the window) are opened.
@@ -114,6 +114,11 @@ RaiderLite.slnx
   held (the ECU behaves as before) or the end slopes extrapolated. Repeated breakpoints (padding,
   steps) are kept. The dialog previews the stored axis and the largest change of any lookup within
   the old range; one undo step. Code: `RaiderLite.Core/Model/AxisRescaler.cs`.
+- Set CRC (not in RomRaider; Tools menu): makes an image's CRC-16/ARC a chosen value by solving for
+  two adjacent bytes, picked from the tables named "unused" or typed. A Lotus calibration's CRC
+  covers 0x20 up to the stored CRC, found from the "cvn", "CRC stored" or "unlock magic" table;
+  other images use the whole file. The bytes needn't belong to a table: `Rom.WriteBytes` writes
+  and records them for undo. Code: `RaiderLite.Core/Checksums/CrcSetter.cs`, `Crc16.cs`.
 - Window menu (replaces the stock MDI Cascade/Tile, which gave every window the same size):
   each layout starts from every table's fitted size (`TableForm.FittedWindowSize`). Arrange
   tries rows, side by side, stacked, grids, columns of stacked windows and "largest on the left",

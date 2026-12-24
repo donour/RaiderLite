@@ -213,6 +213,13 @@ public sealed class Rom
     internal IReadOnlyList<DataCell> CellsAt(int address) =>
         _cellsByByte.TryGetValue(address, out var cells) ? cells : [];
 
+    /// <summary>
+    /// Tables (shown in the tree; axes resolve to their table) with a value in the byte at
+    /// <paramref name="address"/>.
+    /// </summary>
+    public IReadOnlyList<Table> TablesAt(int address) =>
+        CellsAt(address).Select(c => c.Table.TopLevel).Where(IsLive).Distinct().ToList();
+
     /// <summary>Whether <paramref name="table"/> is one of this rom's tables (not a removed or replaced one).</summary>
     internal bool IsLive(Table table) =>
         _tablesByName.TryGetValue(table.Name, out var live) && ReferenceEquals(live, table);
@@ -269,10 +276,57 @@ public sealed class Rom
             }
         }
         aliases.Remove(cell);
-        foreach (var alias in aliases)
+        RefreshChanged(aliases, changedTables);
+    }
+
+    /// <summary>
+    /// Writes bytes straight to the image, whether or not a table covers them, as one undoable
+    /// change; cells sharing the bytes are kept in sync.
+    /// </summary>
+    /// <exception cref="ImageReadOnlyException">The image is read-only (a locked revision).</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The bytes don't lie inside the image.</exception>
+    public void WriteBytes(int address, ReadOnlySpan<byte> bytes)
+    {
+        if (ReadOnlyReason is { } reason)
+            throw new ImageReadOnlyException(reason);
+        ArgumentOutOfRangeException.ThrowIfNegative(address);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(address, Binary.Length - bytes.Length);
+        var old = Binary.AsSpan(address, bytes.Length);
+        if (bytes.SequenceEqual(old))
+            return;
+        History.Record(this, address, old.ToArray(), bytes.ToArray());
+        RestoreBytes(address, bytes);
+    }
+
+    /// <summary>Writes bytes as part of an undo/redo: no checks, and not recorded.</summary>
+    internal void RestoreBytes(int address, ReadOnlySpan<byte> bytes)
+    {
+        bytes.CopyTo(Binary.AsSpan(address));
+        var cells = new HashSet<DataCell>();
+        for (int i = 0; i < bytes.Length; i++)
         {
-            alias.RefreshFromMemory();
-            changedTables.Add(alias.Table);
+            foreach (var cell in CellsAt(address + i))
+            {
+                // In the Bosch subtract layout every value depends on the stored values after it.
+                if (cell.Table.DataLayout == DataLayout.BoschSubtract)
+                    cells.UnionWith(cell.Table.Cells.Where(c => !c.IsStatic));
+                else
+                    cells.Add(cell);
+            }
+        }
+        RefreshChanged(cells, []);
+    }
+
+    /// <summary>
+    /// Re-reads <paramref name="cells"/>, whose bytes were written, and notifies the views of their
+    /// tables and of <paramref name="changedTables"/>.
+    /// </summary>
+    private void RefreshChanged(IEnumerable<DataCell> cells, HashSet<Table> changedTables)
+    {
+        foreach (var cell in cells)
+        {
+            cell.RefreshFromMemory();
+            changedTables.Add(cell.Table);
         }
 
         IsDirty = true;

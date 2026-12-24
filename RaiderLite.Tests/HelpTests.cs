@@ -14,7 +14,7 @@ public class HelpTests
         "settings", "table-windows#switches", "table-windows#single-values",
         "definitions#the-definition-manager", "definitions#no-match", "rescale-axis#the-dialog",
         "tunes#new-car", "tunes#new-revisions", "tunes#revision-commands",
-        "table-list#table-properties", "images#properties", "comparing#compare-images",
+        "table-list#table-properties", "images#properties", "images#set-crc", "comparing#compare-images",
     };
 
     private static HelpTopic Parse(string markdown) => HelpTopic.Parse("page", markdown);

@@ -277,6 +277,7 @@ public sealed partial class MainForm : Form
 
         var tools = new ToolStripMenuItem("&Tools");
         tools.DropDownItems.Add(new ToolStripMenuItem("&Compare Images...", null, (_, _) => ShowCompareImages()));
+        tools.DropDownItems.Add(new ToolStripMenuItem("&Set CRC...", null, (_, _) => ShowSetCrc(SelectedRom)) { ToolTipText = "Give the image a chosen CRC by changing two unused bytes" });
 
         var window = new ToolStripMenuItem("&Window");
         // Each layout starts from every table's fitted size, unlike the stock MDI layouts, which
@@ -1425,6 +1426,25 @@ public sealed partial class MainForm : Form
         }
         var dialog = new CompareImagesForm(this, _roms);
         dialog.Show(this);
+    }
+
+    private void ShowSetCrc(Rom? rom)
+    {
+        if (rom == null)
+        {
+            MessageBox.Show(this, _roms.Count == 0 ? "Open an image to set its CRC." : "Select the image in the Tables tab to set its CRC.",
+                "Set CRC", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+        if (rom.ReadOnlyReason != null)
+        {
+            OnEditBlocked(rom);
+            return;
+        }
+        using var dialog = new SetCrcForm(rom, ImageName(rom));
+        dialog.ShowDialog(this);
+        if (dialog.Applied is { } plan)
+            SetStatus($"Set the CRC of {ImageName(rom)} to 0x{plan.Desired:X4} with the bytes at 0x{plan.Address:X4} and 0x{plan.Address + 1:X4}.");
     }
 
     // ----- tunes -----

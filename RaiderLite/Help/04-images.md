@@ -52,6 +52,42 @@ To see an image's properties, choose **File > Image Properties**, or right-click
 - the checksums, and how many of them are valid,
 - whether there are unsaved changes.
 
+## Setting the CRC {#set-crc}
+
+**Tools > Set CRC** gives an image the CRC you choose. It works out new values for two bytes the
+ECU doesn't use, so that the CRC of everything together comes out right. Any two bytes in a row
+can reach any CRC, so there is always an answer.
+
+| Setting | What it does |
+|---|---|
+| **CRC covers** | The bytes the CRC is calculated over (see below). |
+| **CRC now** | The CRC of those bytes as they are now, including unsaved changes. |
+| **CVN now** | The calibration verification number set in the calibration: the stored CRC the ECU compares with its own. Set CRC doesn't change it. It says "not in the definition" when the definition doesn't show where the CVN is. |
+| **Bytes to change** | The unused bytes the definition knows about: tables with "unused" in their name. A single unused byte is listed only if the next one is unused too. Bytes that another table also covers aren't listed. Choose **Enter an address** to use any other bytes. |
+| **Address** | The offset in the image of the first of the two bytes, in hex. |
+| **Desired CRC** | The CRC you want, in hex. For a Lotus calibration it starts as the CRC stored in the image. |
+| **New values** | What the two bytes will change from and to. |
+
+Click **Update** to change the bytes. The dialog stays open and shows the new CRC. The change is
+one undo step, and like any edit it isn't in the file until you save the image.
+
+Set the CRC last: any later edit changes it again. So does saving, if the definition lists
+checksums for RaiderLite to recalculate.
+
+The CRC is CRC-16/ARC, which Lotus T4e and T6 ECUs use. For a Lotus calibration, **CRC covers**
+offers two ranges:
+
+- **Calibration** is what the ECU checks: everything from 0x20, after the part number and date, up
+  to the stored CRC. The ECU compares its result with the stored CRC and reports it as the
+  calibration verification number (CVN). RaiderLite finds the stored CRC from the definition's
+  "cvn", "CRC stored" or "unlock magic" table.
+- **Whole image** is every byte of the file. The ECU doesn't use this one.
+
+Other images only offer the whole image.
+
+> **Warning:** when you enter an address yourself, check that the ECU doesn't use those bytes. The
+> dialog says which tables they belong to, or that the definition doesn't know them.
+
 ## Read-only images
 
 When other revisions in the tune library are based on a revision, that revision is locked. Its
