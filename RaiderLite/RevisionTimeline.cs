@@ -1,7 +1,7 @@
+using RaiderLite.Core.Tunes;
 using System.ComponentModel;
 using System.Drawing.Drawing2D;
 using System.Globalization;
-using RaiderLite.Core.Tunes;
 
 namespace RaiderLite;
 

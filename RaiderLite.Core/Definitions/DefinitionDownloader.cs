@@ -1,6 +1,6 @@
+using RaiderLite.Core.Model;
 using System.Text.Json;
 using System.Xml;
-using RaiderLite.Core.Model;
 
 namespace RaiderLite.Core.Definitions;
 

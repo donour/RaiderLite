@@ -1,7 +1,7 @@
+using RaiderLite.Core.Tunes;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
-using RaiderLite.Core.Tunes;
 
 namespace RaiderLite;
 
@@ -446,7 +446,7 @@ internal sealed class RevisionDetails : UserControl
         _changes.EndUpdate();
         _addMissing.Text = missing.Count == 1 ? "Add 1 to the notes" : $"Add {missing.Count} to the notes";
         _addMissing.Visible = missing.Count > 0;
-        _hintTip.SetToolTip(_addMissing,"Not mentioned in the notes:\n" + string.Join("\n", missing));
+        _hintTip.SetToolTip(_addMissing, "Not mentioned in the notes:\n" + string.Join("\n", missing));
     }
 
     /// <summary>Adds a "* table: " line for each changed table the notes don't mention, ready to complete.</summary>

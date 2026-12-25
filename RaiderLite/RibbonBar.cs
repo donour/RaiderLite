@@ -1,6 +1,6 @@
+using RaiderLite.Core.Model;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-using RaiderLite.Core.Model;
 
 namespace RaiderLite;
 
@@ -158,7 +158,8 @@ public sealed class RibbonBar : Panel
     {
         foreach (var item in items)
             item.DisplayStyle = shrink ? ToolStripItemDisplayStyle.Image : ToolStripItemDisplayStyle.ImageAndText;
-    }));
+    }
+    ));
 
     /// <summary>Hides <paramref name="control"/> from <paramref name="step"/> on.</summary>
     private void Hide(int step, Control control) => _shrinkers.Add((step, shrink => control.Visible = !shrink));

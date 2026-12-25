@@ -1,5 +1,5 @@
-using System.Buffers.Binary;
 using RaiderLite.Core.Model;
+using System.Buffers.Binary;
 
 namespace RaiderLite.Core.Checksums;
 

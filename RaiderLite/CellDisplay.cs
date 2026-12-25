@@ -39,38 +39,38 @@ public sealed class CellDisplay(Table table, Func<bool> comparing, Func<DataCell
         switch (table)
         {
             case Table3D t3:
-            {
-                int sx = t3.Data3D.GetLength(0), sy = t3.Data3D.GetLength(1);
-                map = new GridCell[sy + 1, sx + 1];
-                for (int x = 0; x < sx; x++)
-                    map[0, x + 1] = new GridCell(CellRole.XAxis, t3.XAxis.Cells.ElementAtOrDefault(x));
-                for (int y = 0; y < sy; y++)
                 {
-                    map[y + 1, 0] = new GridCell(CellRole.YAxis, t3.YAxis.Cells.ElementAtOrDefault(y));
+                    int sx = t3.Data3D.GetLength(0), sy = t3.Data3D.GetLength(1);
+                    map = new GridCell[sy + 1, sx + 1];
                     for (int x = 0; x < sx; x++)
-                        map[y + 1, x + 1] = new GridCell(CellRole.Data, t3.Data3D[x, y]);
+                        map[0, x + 1] = new GridCell(CellRole.XAxis, t3.XAxis.Cells.ElementAtOrDefault(x));
+                    for (int y = 0; y < sy; y++)
+                    {
+                        map[y + 1, 0] = new GridCell(CellRole.YAxis, t3.YAxis.Cells.ElementAtOrDefault(y));
+                        for (int x = 0; x < sx; x++)
+                            map[y + 1, x + 1] = new GridCell(CellRole.Data, t3.Data3D[x, y]);
+                    }
+                    break;
                 }
-                break;
-            }
             case Table2D t2:
-            {
-                int n = t2.Cells.Length;
-                map = new GridCell[2, n];
-                for (int i = 0; i < n; i++)
                 {
-                    map[0, i] = new GridCell(CellRole.XAxis, t2.Axis.Cells.ElementAtOrDefault(i));
-                    map[1, i] = new GridCell(CellRole.Data, t2.Cells[i]);
+                    int n = t2.Cells.Length;
+                    map = new GridCell[2, n];
+                    for (int i = 0; i < n; i++)
+                    {
+                        map[0, i] = new GridCell(CellRole.XAxis, t2.Axis.Cells.ElementAtOrDefault(i));
+                        map[1, i] = new GridCell(CellRole.Data, t2.Cells[i]);
+                    }
+                    break;
                 }
-                break;
-            }
             default:
-            {
-                int n = table.Cells.Length;
-                map = new GridCell[1, n];
-                for (int i = 0; i < n; i++)
-                    map[0, i] = new GridCell(CellRole.Data, table.Cells[i]);
-                break;
-            }
+                {
+                    int n = table.Cells.Length;
+                    map = new GridCell[1, n];
+                    for (int i = 0; i < n; i++)
+                        map[0, i] = new GridCell(CellRole.Data, table.Cells[i]);
+                    break;
+                }
         }
         return map;
     }

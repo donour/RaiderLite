@@ -1,8 +1,7 @@
-using System.ComponentModel;
-using System.Diagnostics.CodeAnalysis;
 using RaiderLite.Core.Model;
 using RaiderLite.Core.Plotting;
-using Vortice.DCommon;
+using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using Vortice.Direct2D1;
 using Vortice.DXGI;
 using Vortice.Mathematics;

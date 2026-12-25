@@ -1,5 +1,5 @@
-using System.Numerics;
 using RaiderLite.Core.Plotting;
+using System.Numerics;
 
 namespace RaiderLite.Plotting;
 

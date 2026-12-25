@@ -1,6 +1,6 @@
+using RaiderLite.Core.Model;
 using System.Buffers.Binary;
 using System.Globalization;
-using RaiderLite.Core.Model;
 
 namespace RaiderLite.Core.Checksums;
 
