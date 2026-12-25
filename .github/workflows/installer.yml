@@ -21,6 +21,11 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      # A release must pass the tests too, built as it ships: the Tests workflow only builds Debug, and
+      # doesn't run for tags. A failure stops here, before anything is built or attached.
+      - name: Test
+        run: dotnet test RaiderLite.Tests -c Release -nologo --logger "console;verbosity=normal"
+
       # Windows Installer versions are numeric (major.minor.build[.revision]); only the first three
       # fields decide upgrades. Manual runs use the version in Directory.Build.props.
       - name: Version from tag

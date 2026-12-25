@@ -271,7 +271,9 @@ public sealed class RibbonBar : Panel
     [MemberNotNull(nameof(_xScaleLabel), nameof(_yScaleLabel), nameof(_showChanges), nameof(_graph))]
     private void BuildViewGroup()
     {
-        _scale.Width = _xScale.Width = _yScale.Width = Px(118);
+        // Not sized automatically: that gives them a width that ignores the display scaling.
+        _scale.AutoSize = _xScale.AutoSize = _yScale.AutoSize = false;
+        _scale.Width = _xScale.Width = _yScale.Width = Px(121);
         _tableItems.Add(_scale);
         _xScaleLabel = RowLabel("X axis", 42);
         _yScaleLabel = RowLabel("Y axis", 42);

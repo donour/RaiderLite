@@ -20,8 +20,8 @@ public sealed class PropertiesForm : DialogBase
             HeaderStyle = ColumnHeaderStyle.Nonclickable,
             GridLines = true,
         };
-        list.Columns.Add("Property", 170);
-        list.Columns.Add("Value", 400);
+        list.Columns.Add("Property", LogicalToDeviceUnits(170));
+        list.Columns.Add("Value", LogicalToDeviceUnits(400));
         foreach (var (key, value) in properties)
             list.Items.Add(new ListViewItem([key, value]));
 

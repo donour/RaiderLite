@@ -76,7 +76,7 @@ public sealed class HelpForm : Form
         Font = UiFonts.Regular;
         ShowIcon = true;
         Icon = SystemIcons.Application;
-        MinimumSize = new Size(560, 360);
+        MinimumSize = new Size(LogicalToDeviceUnits(560), LogicalToDeviceUnits(360));
         PlaceWindow();
 
         _backButton = BarButton("Back", IconFont.Back, "Back (Alt+Left)", GoBack);

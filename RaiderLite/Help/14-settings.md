@@ -18,7 +18,7 @@ saved when you click **OK**, and kept when you upgrade or uninstall RaiderLite.
 | **Open and close tables with a single click** | When this isn't ticked, double-click a table to open or close it. |
 | **Show graphs when opening tables** | Opens curves and maps with their graph showing. Ctrl+G still shows or hides it. |
 | **Colour axis cells** | Shades axis cells like data cells, instead of using the **Axis** colour. |
-| **Minimum cell width** and **Cell height** | The size of the cells in table windows, in pixels. |
+| **Minimum cell width** and **Cell height** | The size of the cells in table windows, in pixels at 100% display scaling. They grow with the scaling set in Windows. |
 
 ## Tune library
 

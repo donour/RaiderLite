@@ -25,13 +25,16 @@ public sealed class RomPickerForm : DialogBase
         {
             Dock = DockStyle.Top,
             AutoSize = false,
-            Height = 52,
             Padding = new Padding(6),
             Text = $"No rom in {doc} has an internal ID matching {imageName}.\nChoose one to load the image with anyway (tables may show garbage if it is the wrong one):",
         };
         Controls.Add(_list);
         Controls.Add(label);
         _list.BringToFront();
+        // As high as the text needs: how it wraps depends on the names in it, the font and the window's width.
+        void FitLabel() => label.Height = label.GetPreferredSize(new Size(ClientSize.Width, 0)).Height;
+        Resize += (_, _) => FitLabel();
+        FitLabel();
     }
 
     public RomDefinitionInfo? Selected => _list.SelectedItem as RomDefinitionInfo;

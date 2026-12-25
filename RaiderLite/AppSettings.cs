@@ -96,7 +96,7 @@ public sealed class AppSettings
     /// <summary>Last graph style chosen for maps: 3D surface (true) or lines.</summary>
     public bool MapGraphSurface { get; set; }
 
-    // Table display
+    // Table display. The sizes are in pixels at 100% display scaling and grow with it.
     public int CellWidth { get; set; } = 48;
     public int CellHeight { get; set; } = 20;
     public bool ColorAxis { get; set; }
@@ -117,6 +117,7 @@ public sealed class AppSettings
 
     public Rectangle WindowBounds { get; set; }
     public bool WindowMaximized { get; set; }
+    /// <summary>Width of the left panel, in pixels at 100% display scaling.</summary>
     public int TreeWidth { get; set; } = 320;
 
     /// <summary>Where the help window was last closed; empty for the default placement.</summary>

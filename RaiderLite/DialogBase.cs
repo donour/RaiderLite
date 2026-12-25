@@ -10,6 +10,7 @@ public abstract class DialogBase : Form
         AutoSize = true,
         Padding = new Padding(8),
     };
+    private bool _scaled;
 
     protected DialogBase(string title, bool cancel = true)
     {
@@ -39,6 +40,39 @@ public abstract class DialogBase : Form
             DismissButton = ok;
         }
         Controls.Add(ButtonPanel);
+    }
+
+    /// <summary>
+    /// The sizes in these dialogs are written for 100% display scaling, but the text follows the
+    /// scaling: everything else follows it here, once, just before the window is made. The columns of
+    /// a list are the exception: they have to be scaled where they are added.
+    /// </summary>
+    protected override void CreateHandle()
+    {
+        if (!_scaled)
+        {
+            _scaled = true;
+            if (DeviceDpi != 96)
+            {
+                Scale(new SizeF(DeviceDpi / 96f, DeviceDpi / 96f));
+                ResetButtons(this);
+            }
+        }
+        base.CreateHandle();
+    }
+
+    /// <summary>
+    /// Buttons had grown to fit their text, which was scaled already, and were then scaled again:
+    /// they grow once more from the usual size of a button.
+    /// </summary>
+    private void ResetButtons(Control parent)
+    {
+        foreach (Control child in parent.Controls)
+        {
+            if (child is Button { AutoSize: true })
+                child.Size = LogicalToDeviceUnits(new Size(75, 23));
+            ResetButtons(child);
+        }
     }
 
     /// <summary>The OK (or Close) button.</summary>

@@ -25,9 +25,9 @@ public sealed partial class MainForm : Form
     private readonly MenuStrip _menu = new();
     private readonly TreeView _tree = new() { Dock = DockStyle.Fill, HideSelection = false, ShowNodeToolTips = true, BorderStyle = BorderStyle.None };
     private readonly TextBox _filter = new() { Dock = DockStyle.Top, PlaceholderText = "Filter tables (Ctrl+F)", AccessibleName = "Filter tables" };
-    private readonly Panel _treePanel = new() { Dock = DockStyle.Left, Width = 320 };
+    private readonly Panel _treePanel = new() { Dock = DockStyle.Left };
     private readonly Splitter _splitter = new() { Dock = DockStyle.Left, Width = 4 };
-    private readonly Panel _status = new() { Dock = DockStyle.Bottom, Height = 24, Padding = new Padding(6, 0, 18, 0) };
+    private readonly Panel _status = new() { Dock = DockStyle.Bottom, Padding = new Padding(6, 0, 18, 0) };
     private readonly Label _statusText = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true, UseMnemonic = false };
     private readonly Label _cellInfo = new() { Dock = DockStyle.Right, AutoSize = true, TextAlign = ContentAlignment.MiddleRight, UseMnemonic = false, Padding = new Padding(12, 5, 0, 0) };
     private readonly ToolStripMenuItem _recentMenu = new("Open &Recent");
@@ -60,6 +60,7 @@ public sealed partial class MainForm : Form
         BuildMenu();
 
         // Fill first in z-order so the right-docked cell info keeps its width.
+        _status.Height = LogicalToDeviceUnits(24);
         _status.Controls.Add(_statusText);
         _status.Controls.Add(_cellInfo);
         _tree.ImageList = TreeIcons.Create(DeviceDpi);
@@ -416,7 +417,7 @@ public sealed partial class MainForm : Form
     private void RestoreWindow()
     {
         var s = AppSettings.Current;
-        _treePanel.Width = Math.Clamp(s.TreeWidth, 150, 900);
+        _treePanel.Width = LogicalToDeviceUnits(Math.Clamp(s.TreeWidth, 150, 900));
         if (s.WindowBounds.Width > 200 && s.WindowBounds.Height > 200 &&
             Screen.AllScreens.Any(sc => sc.WorkingArea.IntersectsWith(s.WindowBounds)))
         {
@@ -426,7 +427,7 @@ public sealed partial class MainForm : Form
         else
         {
             var area = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1280, 800);
-            Size = new Size(Math.Min(1400, area.Width - 40), Math.Min(900, area.Height - 40));
+            Size = new Size(Math.Min(LogicalToDeviceUnits(1400), area.Width - 40), Math.Min(LogicalToDeviceUnits(900), area.Height - 40));
             StartPosition = FormStartPosition.CenterScreen;
         }
         if (s.WindowMaximized)
@@ -447,7 +448,7 @@ public sealed partial class MainForm : Form
         var s = AppSettings.Current;
         s.WindowMaximized = WindowState == FormWindowState.Maximized;
         s.WindowBounds = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
-        s.TreeWidth = _treePanel.Width;
+        s.TreeWidth = (int)Math.Round(_treePanel.Width * 96.0 / DeviceDpi);
         s.Save();
         base.OnFormClosing(e);
     }

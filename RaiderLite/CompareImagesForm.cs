@@ -10,18 +10,20 @@ public sealed class CompareImagesForm : Form
     private static readonly Color MissingColor = Color.FromArgb(200, 140, 0);
 
     private readonly MainForm _main;
-    private readonly ComboBox _left = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 300 };
-    private readonly ComboBox _right = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 300 };
+    private readonly ComboBox _left = new() { DropDownStyle = ComboBoxStyle.DropDownList };
+    private readonly ComboBox _right = new() { DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly CheckBox _differencesOnly = new() { Text = "Differences only", AutoSize = true, Checked = true };
     private readonly ListView _list = new() { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, GridLines = true };
-    private readonly Label _summary = new() { Dock = DockStyle.Bottom, Height = 24, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(6, 0, 0, 0) };
+    private readonly Label _summary = new() { Dock = DockStyle.Bottom, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(6, 0, 0, 0) };
 
     public CompareImagesForm(MainForm main, IReadOnlyList<Rom> roms)
     {
         _main = main;
         Text = "Compare Images";
         Font = UiFonts.Regular;
-        Size = new Size(760, 560);
+        Size = new Size(LogicalToDeviceUnits(760), LogicalToDeviceUnits(560));
+        _left.Width = _right.Width = LogicalToDeviceUnits(300);
+        _summary.Height = LogicalToDeviceUnits(24);
         StartPosition = FormStartPosition.CenterParent;
         ShowIcon = false;
         ShowInTaskbar = false;
@@ -43,12 +45,12 @@ public sealed class CompareImagesForm : Form
         top.Controls.Add(compare);
         top.Controls.Add(_differencesOnly);
 
-        _list.Columns.Add("Table", 380);
-        _list.Columns.Add("Category", 160);
-        _list.Columns.Add("Result", 160);
+        _list.Columns.Add("Table", LogicalToDeviceUnits(380));
+        _list.Columns.Add("Category", LogicalToDeviceUnits(160));
+        _list.Columns.Add("Result", LogicalToDeviceUnits(160));
         _list.DoubleClick += (_, _) => OpenSelected();
 
-        var hint = new Label { Dock = DockStyle.Bottom, Height = 20, Text = "Double-click a table to open both versions side by side.", Padding = new Padding(6, 0, 0, 0), ForeColor = SystemColors.GrayText };
+        var hint = new Label { Dock = DockStyle.Bottom, Height = LogicalToDeviceUnits(20), Text = "Double-click a table to open both versions side by side.", Padding = new Padding(6, 0, 0, 0), ForeColor = SystemColors.GrayText };
         Controls.Add(_list);
         Controls.Add(top);
         Controls.Add(hint);

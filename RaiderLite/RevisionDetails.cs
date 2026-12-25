@@ -163,8 +163,8 @@ internal sealed class RevisionDetails : UserControl
             MultiSelect = false,
             ShowItemToolTips = true,
         };
-        list.Columns.Add(first, 200);
-        list.Columns.Add(second, 72, HorizontalAlignment.Right);
+        list.Columns.Add(first, list.LogicalToDeviceUnits(200));
+        list.Columns.Add(second, list.LogicalToDeviceUnits(72), HorizontalAlignment.Right);
         // The first column takes what the second leaves, short of a vertical scrollbar, so no horizontal one appears.
         list.Resize += (_, _) => list.Columns[0].Width = Math.Max(60, list.ClientSize.Width - list.Columns[1].Width - SystemInformation.VerticalScrollBarWidth);
         return list;

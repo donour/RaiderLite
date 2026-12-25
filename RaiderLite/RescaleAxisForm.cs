@@ -67,9 +67,9 @@ public sealed class RescaleAxisForm : DialogBase
         _axis.Enabled = _axes.Count > 1;
         _method.Items.AddRange(MethodNames);
         _beyond.Items.AddRange(BeyondNames);
-        _preview.Columns.Add("#", 40, HorizontalAlignment.Right);
-        _preview.Columns.Add("Current", 140, HorizontalAlignment.Right);
-        _preview.Columns.Add("New", 140, HorizontalAlignment.Right);
+        _preview.Columns.Add("#", LogicalToDeviceUnits(40), HorizontalAlignment.Right);
+        _preview.Columns.Add("Current", LogicalToDeviceUnits(140), HorizontalAlignment.Right);
+        _preview.Columns.Add("New", LogicalToDeviceUnits(140), HorizontalAlignment.Right);
 
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Padding = new Padding(10) };
         void Row(string label, Control control)

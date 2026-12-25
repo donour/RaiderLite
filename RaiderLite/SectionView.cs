@@ -234,7 +234,7 @@ public sealed class SectionView : ScrollableControl
 
     private int Px(int value) => (int)Math.Round(value * DeviceDpi / 96.0);
 
-    private static int CellHeight => AppSettings.Current.CellHeight;
+    private int CellHeight => Px(AppSettings.Current.CellHeight);
 
     private int Margins => Px(6);
 

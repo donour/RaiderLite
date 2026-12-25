@@ -19,7 +19,7 @@ internal sealed class TunesPanel : UserControl
     private readonly RevisionDetails _details = new() { Dock = DockStyle.Fill };
     private readonly SplitContainer _split = new() { Dock = DockStyle.Fill, Orientation = Orientation.Horizontal, FixedPanel = FixedPanel.None };
     private readonly Panel _messagePanel = new() { Dock = DockStyle.Fill, Visible = false, Padding = new Padding(12) };
-    private readonly Label _message = new() { Dock = DockStyle.Top, AutoSize = false, Height = 80, UseMnemonic = false };
+    private readonly Label _message = new() { Dock = DockStyle.Top, AutoSize = false, UseMnemonic = false };
     private readonly Button _libraryButton = new() { Text = "Choose Library Folder...", AutoSize = true, Dock = DockStyle.Top };
     private readonly Button _newCarButton = new() { Text = "New Car...", AutoSize = true, Dock = DockStyle.Top };
     private readonly Button _importButton = new() { Text = "Import Image as New Car...", AutoSize = true, Dock = DockStyle.Top };
@@ -40,6 +40,7 @@ internal sealed class TunesPanel : UserControl
         _menuButton.FlatAppearance.BorderSize = 0;
         _menuButton.Image = IconFont.Render(IconFont.More, Px(16), Color.FromArgb(50, 54, 62));
         _menuButton.Width = Px(28);
+        _message.Height = Px(80);
         var tip = new ToolTip();
         tip.SetToolTip(_menuButton, "Tune library options");
         _menuButton.Click += (_, _) => ShowMenu(_menuButton, new Point(0, _menuButton.Height));

@@ -13,10 +13,10 @@ public sealed class TableForm : TableEditorForm
     // Child controls are positioned by LayoutContent rather than docked: see there for the rules.
     private const int ContentPadding = 4;
     private readonly ContentPanel _content;
-    private readonly Label _titleLabel = new() { AutoSize = false, Height = 22, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(4, 0, 0, 0), AutoEllipsis = true };
-    private readonly Label _xLabel = new() { AutoSize = false, Height = 18, TextAlign = ContentAlignment.MiddleCenter, AutoEllipsis = true };
-    private readonly VerticalLabel _yLabel = new() { Width = 20 };
-    private readonly Label _valueLabel = new() { AutoSize = false, Height = 18, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true };
+    private readonly Label _titleLabel = new() { AutoSize = false, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(4, 0, 0, 0), AutoEllipsis = true };
+    private readonly Label _xLabel = new() { AutoSize = false, TextAlign = ContentAlignment.MiddleCenter, AutoEllipsis = true };
+    private readonly VerticalLabel _yLabel = new();
+    private readonly Label _valueLabel = new() { AutoSize = false, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true };
     private readonly FlowLayoutPanel _presetPanel = new() { AutoScroll = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Padding = new Padding(2, 4, 6, 4) };
     private bool _layingOut;
 
@@ -52,6 +52,9 @@ public sealed class TableForm : TableEditorForm
         _main = main;
         Table = table;
         _content = new ContentPanel(LayoutContent);
+        _titleLabel.Height = Px(22);
+        _xLabel.Height = _valueLabel.Height = Px(18);
+        _yLabel.Width = Px(20);
         // No layout passes while the window is being filled.
         _content.SuspendLayout();
         ShowIcon = false;
@@ -133,7 +136,7 @@ public sealed class TableForm : TableEditorForm
         Controls.Add(_content);
         Controls.Add(menu);
         MainMenuStrip = menu;
-        MinimumSize = new Size(240, 180);
+        MinimumSize = new Size(Px(240), Px(180));
 
         HookScaleLabel(_valueLabel, () => Table);
         HookScaleLabel(_xLabel, () => Table switch { Table3D t3 => t3.XAxis, Table2D t2 => t2.Axis, _ => null });
@@ -365,9 +368,9 @@ public sealed class TableForm : TableEditorForm
         if (_scalar != null)
         {
             // Wide enough to read the table name in the caption.
-            var caption = TextRenderer.MeasureText(Text, SystemFonts.SmallCaptionFont ?? Font).Width + 48;
+            var caption = TextRenderer.MeasureText(Text, SystemFonts.SmallCaptionFont ?? Font).Width + Px(48);
             var content = _scalar.ContentSize;
-            return new Size(Math.Min(Math.Max(content.Width, caption), 420), content.Height);
+            return new Size(Math.Min(Math.Max(content.Width, caption), Px(420)), content.Height);
         }
 
         var max = _main.MdiClientArea;
@@ -395,7 +398,7 @@ public sealed class TableForm : TableEditorForm
         int width = _grid != null
             ? Math.Max(_grid.ContentSize.Width + (_yLabel.Parent != null ? _yLabel.Width : 0), presets.Width)
             : presets.Width;
-        width = Math.Max(width + 2 * pad, Table is TableSwitch ? 320 : 240);
+        width = Math.Max(width + 2 * pad, Table is TableSwitch ? Px(320) : Px(240));
         if (_graphVisible)
             width = GraphBelowWhenFitted ? Math.Max(width, Px(480)) : width + GraphGap + Px(440);
         return Math.Max(width, (MainMenuStrip?.GetPreferredSize(Size.Empty).Width ?? 0) + 12);
@@ -642,7 +645,7 @@ public sealed class TableForm : TableEditorForm
             else if (_presetPanel.Parent != null)
             {
                 // Switch: the states come first and scroll if the window is too short.
-                int ph = Math.Max(Math.Min(presetsPreferred, h - y - pad), Math.Min(presetsPreferred, 60));
+                int ph = Math.Max(Math.Min(presetsPreferred, h - y - pad), Math.Min(presetsPreferred, Px(60)));
                 _presetPanel.SetBounds(pad, y, inner, ph);
                 y += ph;
             }

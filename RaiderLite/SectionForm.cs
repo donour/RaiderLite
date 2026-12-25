@@ -45,7 +45,7 @@ public sealed class SectionForm : TableEditorForm
         MaximizeBox = false;
         Font = UiFonts.Regular;
         BackColor = SystemColors.Window;
-        MinimumSize = new Size(320, 200);
+        MinimumSize = new Size(LogicalToDeviceUnits(320), LogicalToDeviceUnits(200));
         UpdateCaption();
 
         int Px(int value) => LogicalToDeviceUnits(value);

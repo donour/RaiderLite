@@ -216,7 +216,9 @@ internal sealed class RevisionTimeline : ListBox
         bool rejected = revision.Rejected != null;
         bool noChange = revision.Car.IsNoChange(revision);
         var numberFont = open ? UiFonts.Bold : UiFonts.Regular;
-        int numberWidth = TextRenderer.MeasureText(g, "0000", UiFonts.Bold, Size.Empty, TextFormatFlags.NoPadding).Width;
+        // Room for a fourth digit, or for the space drawn around three: which is wider depends on the display scaling.
+        int numberWidth = Math.Max(TextRenderer.MeasureText(g, "0000", UiFonts.Bold, Size.Empty, TextFormatFlags.NoPadding).Width,
+            TextRenderer.MeasureText(g, "000", UiFonts.Bold).Width);
         int dateWidth = TextRenderer.MeasureText(g, "30 Mmm 88", UiFonts.Regular, Size.Empty, TextFormatFlags.NoPadding).Width + Px(8);
 
         var number = new Rectangle(area.Left, area.Top, numberWidth, area.Height);

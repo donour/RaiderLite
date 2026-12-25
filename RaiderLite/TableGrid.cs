@@ -76,9 +76,10 @@ public sealed class TableGrid : DataGridView
             });
         }
         RowCount = _map.GetLength(0);
-        RowTemplate.Height = AppSettings.Current.CellHeight;
+        int height = LogicalToDeviceUnits(AppSettings.Current.CellHeight);
+        RowTemplate.Height = height;
         foreach (DataGridViewRow row in Rows)
-            row.Height = AppSettings.Current.CellHeight;
+            row.Height = height;
 
         // Keep the axes in view when the grid scrolls.
         if (_table is Table3D or Table2D && RowCount > 1)
@@ -95,16 +96,17 @@ public sealed class TableGrid : DataGridView
     {
         var font = DefaultCellStyle.Font ?? Font;
         var bold = UiFonts.Bold;
+        int narrowest = LogicalToDeviceUnits(AppSettings.Current.CellWidth), padding = LogicalToDeviceUnits(10);
         for (int c = 0; c < _map.GetLength(1); c++)
         {
-            int width = AppSettings.Current.CellWidth;
+            int width = narrowest;
             for (int r = 0; r < _map.GetLength(0); r++)
             {
                 var gc = _map[r, c];
                 if (gc.Cell == null)
                     continue;
                 var size = TextRenderer.MeasureText(_display.GetText(gc), gc.Role == CellRole.Data ? font : bold);
-                width = Math.Max(width, size.Width + 10);
+                width = Math.Max(width, size.Width + padding);
             }
             Columns[c].Width = width;
         }
