@@ -49,6 +49,18 @@ value, or check the scaling's `to_byte` expression in the definition.
 Other revisions are based on this revision, so its image can't change. Make a new revision from
 it. See [Locked revisions](tunes#locked-revisions).
 
+## A message about the settings when starting {#settings-message}
+
+- **Some settings aren't valid.** RaiderLite uses the defaults for the settings it lists and keeps
+  all the others. For a list, such as the definition files, only the bad entries are left out.
+- **The settings file is damaged.** Nothing in it can be read, so every setting has its default. Add
+  your definitions again in **Edit > Definition Manager**.
+- **The settings file couldn't be opened.** Another program may be using it. RaiderLite leaves the
+  file alone and doesn't save changes to the settings. Close RaiderLite and start it again.
+
+In the first two cases the file as it was is kept next to the settings file, as
+`settings.damaged.json`. You can open it in a text editor to look up what you had.
+
 ## Starting afresh
 
 All settings are in `%APPDATA%\RaiderLite\settings.json`. Close RaiderLite and rename or delete

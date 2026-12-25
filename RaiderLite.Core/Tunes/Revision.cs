@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace RaiderLite.Core.Tunes;
@@ -14,6 +15,11 @@ public enum ImageState { Ok, Missing, Changed }
 /// </summary>
 public sealed class Revision
 {
+    /// <summary><see cref="Parent"/> of a revision that isn't based on another.</summary>
+    public const int NoParent = -1;
+
+    private Car? _car;
+
     [JsonConstructor]
     internal Revision()
     {
@@ -38,9 +44,19 @@ public sealed class Revision
     [JsonInclude]
     public DateTime Created { get; internal set; }
 
-    /// <summary>The number of the revision this one was based on; null for stock.</summary>
+    /// <summary>The number of the revision this one was based on, or <see cref="NoParent"/> (stock).</summary>
+    [JsonIgnore]
+    public int Parent { get; internal set; } = NoParent;
+
+    /// <summary><see cref="Parent"/> as the index has it: left out when there is none.</summary>
     [JsonInclude]
-    public int? Parent { get; internal set; }
+    [JsonPropertyName("parent")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    internal IndexedParent StoredParent
+    {
+        get => Parent == NoParent ? default : new IndexedParent(true, Parent);
+        set => Parent = value.Exists ? value.Number : NoParent;
+    }
 
     [JsonInclude]
     public string Label { get; internal set; } = "";
@@ -58,7 +74,11 @@ public sealed class Revision
     public string? ImportedFrom { get; internal set; }
 
     [JsonIgnore]
-    public Car Car { get; internal set; } = null!;
+    public Car Car
+    {
+        get => _car ?? throw new InvalidOperationException($"Revision {Number} has no car yet.");
+        internal set => _car = value;
+    }
 
     [JsonIgnore]
     public string FolderPath => Path.Combine(Car.Folder, Folder);
@@ -70,4 +90,20 @@ public sealed class Revision
     public string NotesPath => Path.Combine(FolderPath, Car.NotesFileName);
 
     public override string ToString() => string.IsNullOrEmpty(Label) ? $"{Number:000}" : $"{Number:000} {Label}";
+}
+
+/// <summary>A parent's number in the index. The default is "none", which isn't written (0 is stock, a real parent).</summary>
+[JsonConverter(typeof(Converter))]
+internal readonly record struct IndexedParent(bool Exists, int Number)
+{
+    private sealed class Converter : JsonConverter<IndexedParent>
+    {
+        public override bool HandleNull => true;
+
+        public override IndexedParent Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+            reader.TokenType == JsonTokenType.Null ? default : new IndexedParent(true, reader.GetInt32());
+
+        public override void Write(Utf8JsonWriter writer, IndexedParent value, JsonSerializerOptions options) =>
+            writer.WriteNumberValue(value.Number);
+    }
 }

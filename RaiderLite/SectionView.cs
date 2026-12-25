@@ -78,26 +78,20 @@ public sealed class SectionView : ScrollableControl
         public Rectangle Bounds { get; set; }
     }
 
-    private readonly record struct Position(Item Item, int Row, int Column)
+    private sealed record Position(Item Item, int Row, int Column)
     {
         public GridCell Cell => Item.Cells[Row, Column];
         /// <summary>Whether the cursor can be here: on a value or a switch, but not a label.</summary>
         public bool IsStop => Item.IsSwitch || Cell.Cell is { IsStatic: false };
     }
 
-    private enum Part
-    {
-        None,
-        Heading,
-        Label,
-        Caption,
-        Cell,
-    }
-
-    private readonly record struct Hit(Part Part, Heading? Heading, Item? Item, Caption? Caption, int Row, int Column)
-    {
-        public Position Position => new(Item!, Row, Column);
-    }
+    /// <summary>What is at a point of the page.</summary>
+    private abstract record Hit;
+    private sealed record HeadingHit(Heading Heading) : Hit;
+    private abstract record ItemHit(Item Item) : Hit;
+    private sealed record LabelHit(Item Item) : ItemHit(Item);
+    private sealed record CaptionHit(Item Item, Caption Caption) : ItemHit(Item);
+    private sealed record CellHit(Position Position) : ItemHit(Position.Item);
 
     private readonly SectionForm _form;
     private readonly ToolTip _tips = new() { AutoPopDelay = 30000 };
@@ -113,7 +107,7 @@ public sealed class SectionView : ScrollableControl
     private Position? _anchor;
     /// <summary>While dragging: what was selected before, that the dragged range is added to.</summary>
     private HashSet<DataCell>? _dragBase;
-    private Hit _hover;
+    private Hit? _hover;
 
     private TextBox? _edit;
     private string? _editUnchanged;
@@ -286,7 +280,7 @@ public sealed class SectionView : ScrollableControl
         {
             int widest = item.Table is TableBitwiseSwitch
                 ? MeasureText(StateText(item.Table), UiFonts.Regular)
-                : item.Table.Presets.Presets.Max(p => (int?)MeasureText(p.Name, UiFonts.Regular)) ?? 0;
+                : item.Table.Presets.Presets.Select(p => MeasureText(p.Name, UiFonts.Regular)).DefaultIfEmpty(0).Max();
             return (Math.Clamp(widest + Px(24), Px(84), Px(250)), 0);
         }
 
@@ -678,33 +672,34 @@ public sealed class SectionView : ScrollableControl
 
     /// <summary>A table's first data cell (or the switch).</summary>
     private static Position? DataStart(Item item) =>
-        Stops(item).Where(p => item.IsSwitch || p.Cell.Role == CellRole.Data).Select(p => (Position?)p).FirstOrDefault();
+        Stops(item).FirstOrDefault(p => item.IsSwitch || p.Cell.Role == CellRole.Data);
 
     private Position? FirstStop(int from) =>
         _shown.Skip(from).Select(DataStart).FirstOrDefault(p => p != null);
 
     // ----- mouse -----
 
-    private Hit HitTest(Point client)
+    /// <summary>What is at a point of the view; null for nothing.</summary>
+    private Hit? HitTest(Point client)
     {
         var p = ToPage(client);
         foreach (var heading in _headings)
         {
             if (p.Y >= heading.Bounds.Top && p.Y < heading.Bounds.Bottom)
-                return new Hit(Part.Heading, heading, null, null, 0, 0);
+                return new HeadingHit(heading);
         }
         foreach (var item in _shown)
         {
             if (!item.Bounds.Contains(p))
                 continue;
             if (item.LabelBounds.Contains(p))
-                return new Hit(Part.Label, null, item, null, 0, 0);
+                return new LabelHit(item);
             if (item.Captions.FirstOrDefault(c => c.Bounds.Contains(p)) is { } caption)
-                return new Hit(Part.Caption, null, item, caption, 0, 0);
+                return new CaptionHit(item, caption);
             var at = CellNear(item, p);
-            return CellBounds(at).Contains(p) ? new Hit(Part.Cell, null, item, null, at.Row, at.Column) : default;
+            return CellBounds(at).Contains(p) ? new CellHit(at) : null;
         }
-        return default;
+        return null;
     }
 
     /// <summary>The cell of a table at a point on the page, or the closest to it.</summary>
@@ -738,13 +733,13 @@ public sealed class SectionView : ScrollableControl
 
         if (e.Button == MouseButtons.Right)
         {
-            if (hit.Item is { } clicked)
+            if (hit is ItemHit { Item: var clicked })
             {
                 // Clicking in the selection keeps it.
-                if (hit.Part == Part.Cell && hit.Position.IsStop)
+                if (hit is CellHit { Position: { IsStop: true } target })
                 {
-                    if (!(hit.Position.Cell.Cell is { } cell && _selected.Contains(cell)))
-                        MoveTo(hit.Position);
+                    if (!(target.Cell.Cell is { } cell && _selected.Contains(cell)))
+                        MoveTo(target);
                 }
                 else if (_current?.Item != clicked)
                 {
@@ -757,55 +752,65 @@ public sealed class SectionView : ScrollableControl
         if (e.Button != MouseButtons.Left)
             return;
 
-        switch (hit.Part)
+        switch (hit)
         {
-            case Part.Heading:
-                if (!_collapsed.Remove(hit.Heading!.Key))
-                    _collapsed.Add(hit.Heading.Key);
+            case HeadingHit { Heading: var heading }:
+                if (!_collapsed.Remove(heading.Key))
+                    _collapsed.Add(heading.Key);
                 Arrange();
                 break;
-            case Part.Caption:
-                if (_current?.Item != hit.Item)
-                    SelectItem(hit.Item!);
-                TableForm.ShowScaleMenu(hit.Caption!.Table, this, e.Location);
+            case CaptionHit { Item: var item, Caption: var caption }:
+                if (_current?.Item != item)
+                    SelectItem(item);
+                TableForm.ShowScaleMenu(caption.Table, this, e.Location);
                 break;
-            case Part.Label when !hit.Item!.IsLine:
-                SelectData(hit.Item, add);
+            case LabelHit { Item: { IsLine: false } item }:
+                SelectData(item, add);
                 break;
-            case Part.Label or Part.Cell:
+            case LabelHit { Item: var item }:
                 // The name of a single value is as good as the value.
-                var at = hit.Position;
-                if (hit.Part == Part.Cell && at.Item.IsSwitch)
-                {
-                    MoveTo(at);
-                    ShowStates(at.Item);
-                }
-                else if (!at.IsStop)
-                {
-                    // The empty corner of a map selects its data, as in its own window; labels do nothing.
-                    if (at.Cell.Role == CellRole.Empty)
-                        SelectData(at.Item, add);
-                }
-                else if (extend && _anchor is { } anchor && (anchor.Item == at.Item || anchor.Item.IsLine && at.Item.IsLine))
-                {
-                    _dragBase = add ? [.. _selected] : [];
-                    ExtendTo(at, _dragBase);
-                }
-                else if (add)
-                {
-                    HashSet<DataCell> next = [.. _selected];
-                    if (at.Cell.Cell is { } cell && !next.Remove(cell))
-                        next.Add(cell);
-                    _anchor = at;
-                    ChangeSelection(next, at);
-                    _dragBase = next;
-                }
-                else
-                {
-                    MoveTo(at);
-                    _dragBase = [];
-                }
+                StartSelecting(new Position(item, 0, 0), add, extend);
                 break;
+            case CellHit { Position: { Item.IsSwitch: true } at }:
+                MoveTo(at);
+                ShowStates(at.Item);
+                break;
+            case CellHit { Position: var at }:
+                StartSelecting(at, add, extend);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// A left click on a cell, where a drag can start: selects it, or with <paramref name="add"/> adds it
+    /// to the selection (or takes it out), or with <paramref name="extend"/> selects up to it.
+    /// </summary>
+    private void StartSelecting(Position at, bool add, bool extend)
+    {
+        if (!at.IsStop)
+        {
+            // The empty corner of a map selects its data, as in its own window; labels do nothing.
+            if (at.Cell.Role == CellRole.Empty)
+                SelectData(at.Item, add);
+        }
+        else if (extend && _anchor is { } anchor && (anchor.Item == at.Item || anchor.Item.IsLine && at.Item.IsLine))
+        {
+            _dragBase = add ? [.. _selected] : [];
+            ExtendTo(at, _dragBase);
+        }
+        else if (add)
+        {
+            HashSet<DataCell> next = [.. _selected];
+            if (at.Cell.Cell is { } cell && !next.Remove(cell))
+                next.Add(cell);
+            _anchor = at;
+            ChangeSelection(next, at);
+            _dragBase = next;
+        }
+        else
+        {
+            MoveTo(at);
+            _dragBase = [];
         }
     }
 
@@ -825,7 +830,7 @@ public sealed class SectionView : ScrollableControl
         {
             Position? target;
             if (anchor.Item.IsLine)
-                target = HitTest(e.Location) is { Item: { IsLine: true } item } ? new Position(item, 0, 0) : null;
+                target = HitTest(e.Location) is ItemHit { Item: { IsLine: true } item } ? new Position(item, 0, 0) : null;
             else
                 target = CellNear(anchor.Item, ToPage(e.Location));
             if (target is { } at && at != _current && (at.IsStop || !at.Item.IsLine))
@@ -837,7 +842,7 @@ public sealed class SectionView : ScrollableControl
         if (hit == _hover)
             return;
         _hover = hit;
-        Cursor = hit.Part is Part.Heading or Part.Caption || hit is { Part: Part.Cell, Item.IsSwitch: true } ? Cursors.Hand : Cursors.Default;
+        Cursor = hit is HeadingHit or CaptionHit or CellHit { Item.IsSwitch: true } ? Cursors.Hand : Cursors.Default;
         _tips.SetToolTip(this, Describe(hit));
     }
 
@@ -850,7 +855,7 @@ public sealed class SectionView : ScrollableControl
     protected override void OnMouseLeave(EventArgs e)
     {
         base.OnMouseLeave(e);
-        _hover = default;
+        _hover = null;
     }
 
     protected override void OnMouseDoubleClick(MouseEventArgs e)
@@ -859,31 +864,30 @@ public sealed class SectionView : ScrollableControl
         if (e.Button != MouseButtons.Left)
             return;
         var hit = HitTest(e.Location);
-        if (hit.Part == Part.Label)
-            _form.OpenTable(hit.Item!.Table);
-        else if (hit.Part == Part.Cell && !hit.Item!.IsSwitch && hit.Position.IsStop)
+        if (hit is LabelHit { Item: var item })
+            _form.OpenTable(item.Table);
+        else if (hit is CellHit { Position: { IsStop: true, Item.IsSwitch: false } })
             BeginEdit(null);
     }
 
-    private static string? Describe(Hit hit)
+    private static string? Describe(Hit? hit)
     {
-        switch (hit.Part)
+        switch (hit)
         {
-            case Part.Caption:
-                return $"{hit.Caption!.Text}\nClick to change the scaling";
-            case Part.Cell when hit.Position.Cell.Cell is { IsStatic: false } cell:
+            case CaptionHit { Caption: var caption }:
+                return $"{caption.Text}\nClick to change the scaling";
+            case CellHit { Position.Cell.Cell: { IsStatic: false } cell }:
                 return CellDisplay.Describe(cell);
-            case Part.Label:
-            case Part.Cell when hit.Item!.IsSwitch:
-                var table = hit.Item!.Table;
+            case ItemHit { Item: var item } when hit is LabelHit || item.IsSwitch:
+                var table = item.Table;
                 var tip = $"{table.Name}\n{table.ShapeDescription} at 0x{table.StorageAddress:X}";
-                if (hit.Item.IsSwitch)
+                if (item.IsSwitch)
                     tip += $": {StateText(table)}";
                 if (table.ReadOnlyReason is { } reason)
                     tip += $"\nCan't be changed: {reason}";
                 if (TableForm.DescriptionTip(table) is { } description)
                     tip += "\n\n" + description;
-                return hit.Part == Part.Label ? tip + "\n\nDouble-click the name to open the table in its own window" : tip;
+                return hit is LabelHit ? tip + "\n\nDouble-click the name to open the table in its own window" : tip;
             default:
                 return null;
         }
@@ -963,7 +967,7 @@ public sealed class SectionView : ScrollableControl
             if (EditKey(keyData))
                 return true;
         }
-        else if (GridCommands.FromKeys(keyData) is { } command)
+        else if (GridCommands.FromKeys(keyData) is var command and not GridCommand.None)
         {
             _form.RunCommand(command);
             return true;
@@ -980,7 +984,7 @@ public sealed class SectionView : ScrollableControl
     private void SelectEverything(Item item)
     {
         if (!item.IsLine)
-            ChangeSelection([.. Stops(item).Select(p => p.Cell.Cell!)], _current);
+            ChangeSelection([.. Stops(item).Select(p => p.Cell.Cell).OfType<DataCell>()], _current);
         else if (_headings.FirstOrDefault(h => h.Items.Contains(item)) is { } list)
             ChangeSelection([.. list.Items.SelectMany(Data)], _current);
     }
@@ -1066,7 +1070,7 @@ public sealed class SectionView : ScrollableControl
             next = stops[found];
         }
         if (extend)
-            ExtendTo(next.Value, []);
+            ExtendTo(next, []);
         else
             MoveTo(next);
     }
@@ -1114,7 +1118,7 @@ public sealed class SectionView : ScrollableControl
     protected override void OnKeyPress(KeyPressEventArgs e)
     {
         base.OnKeyPress(e);
-        if (GridCommands.FromChar(e.KeyChar) is { } command)
+        if (GridCommands.FromChar(e.KeyChar) is var command and not GridCommand.None)
         {
             _form.RunCommand(command);
             e.Handled = true;

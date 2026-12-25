@@ -114,7 +114,7 @@ internal sealed class CarSession(Car car)
     /// Works out every revision's changes (loading the template first if needed). Returns false
     /// if a newer call superseded this one.
     /// </summary>
-    public async Task<bool> RefreshAsync(Func<string, (DefinitionDocument Doc, RomDefinitionInfo Info)?> findDefinition)
+    public async Task<bool> RefreshAsync(Func<string, DefinitionMatch?> findDefinition)
     {
         int generation = ++_generation;
         var revisions = Car.Revisions.ToList();
@@ -195,7 +195,7 @@ internal sealed class CarSession(Car car)
     }
 
     private static (Rom?, string?) LoadTemplate(IReadOnlyList<Revision> revisions,
-        Func<string, (DefinitionDocument Doc, RomDefinitionInfo Info)?> findDefinition)
+        Func<string, DefinitionMatch?> findDefinition)
     {
         var car = revisions.Count > 0 ? revisions[0].Car : null;
         if (car == null)

@@ -211,15 +211,15 @@ public sealed class RescaleAxisForm : DialogBase
         FillPreview(axis, plan);
 
         string? error = inputError ?? plan?.Error;
-        if (error != null)
+        if (plan == null || error != null)
         {
-            ShowError(error);
+            ShowError(error ?? "Enter the new breakpoints.");
             return;
         }
         _error.Text = "";
         _error.Visible = false;
-        _summary.Text = Summary(axis, plan!);
-        _warnings.Text = string.Join(Environment.NewLine, plan!.Warnings.Select(w => "⚠ " + w));
+        _summary.Text = Summary(axis, plan);
+        _warnings.Text = string.Join(Environment.NewLine, plan.Warnings.Select(w => "⚠ " + w));
         _warnings.Visible = plan.Warnings.Count > 0;
         OkButton.Enabled = true;
     }

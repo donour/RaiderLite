@@ -47,7 +47,8 @@ public sealed class HelpLibrary
         var pages = new List<(string, string)>();
         foreach (var name in assembly.GetManifestResourceNames().Where(n => n.StartsWith("Help/", StringComparison.Ordinal) && n.EndsWith(".md", StringComparison.OrdinalIgnoreCase)))
         {
-            using var stream = assembly.GetManifestResourceStream(name)!;
+            using var stream = assembly.GetManifestResourceStream(name)
+                ?? throw new InvalidOperationException($"The help page {name} is missing from the program.");
             using var reader = new StreamReader(stream);
             pages.Add((name["Help/".Length..], reader.ReadToEnd()));
         }

@@ -433,7 +433,8 @@ internal sealed class RevisionDetails : UserControl
         _changes.BeginUpdate();
         foreach (ListViewItem item in _changes.Items)
         {
-            var name = (string)item.Tag!;
+            if (item.Tag is not string name)
+                continue;
             bool mentioned = !_hints || Changelog.Mentions(_notes.Text, name);
             if (!mentioned)
                 missing.Add(name);
@@ -453,7 +454,7 @@ internal sealed class RevisionDetails : UserControl
     {
         if (_revision == null)
             return;
-        var names = _changes.Items.Cast<ListViewItem>().Select(i => (string)i.Tag!).ToList();
+        var names = _changes.Items.Cast<ListViewItem>().Select(i => i.Tag).OfType<string>().ToList();
         var lines = Changelog.SuggestedLines(_notes.Text, names).ReplaceLineEndings("\r\n");
         if (lines.Length == 0)
             return;

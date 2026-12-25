@@ -20,7 +20,9 @@ namespace RaiderLite
             };
 
             ApplicationConfiguration.Initialize();
-            AppSettings.Load();
+            var problem = AppSettings.Load();
+            if (problem.Length > 0)
+                MessageBox.Show(problem, "RaiderLite Settings", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             Application.Run(new MainForm(args));
         }
     }

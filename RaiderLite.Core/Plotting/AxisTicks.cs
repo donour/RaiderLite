@@ -4,7 +4,7 @@ namespace RaiderLite.Core.Plotting;
 public static class AxisTicks
 {
     /// <summary>A rounded range covering [min, max] and its tick values.</summary>
-    public readonly record struct Ticks(double Min, double Max, double Step, IReadOnlyList<double> Values);
+    public sealed record Ticks(double Min, double Max, double Step, IReadOnlyList<double> Values);
 
     public static Ticks Compute(double min, double max, int maxTicks = 6)
     {

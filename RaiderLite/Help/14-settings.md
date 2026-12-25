@@ -47,3 +47,6 @@ throughout, so it reads even without colour.
 Settings are kept in `%APPDATA%\RaiderLite\settings.json`, along with the definition list, recent
 images and window positions. To use another settings file, set the `RAIDERLITE_SETTINGS`
 environment variable to its path.
+
+If the file is damaged or has a value that isn't valid, RaiderLite says so when it starts. See
+[A message about the settings when starting](troubleshooting#settings-message).

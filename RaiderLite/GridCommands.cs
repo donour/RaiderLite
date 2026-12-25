@@ -3,6 +3,7 @@ namespace RaiderLite;
 /// <summary>Keyboard commands that table and section windows carry out on their selected cells.</summary>
 public enum GridCommand
 {
+    None,
     IncrementCoarse,
     DecrementCoarse,
     IncrementFine,
@@ -23,7 +24,8 @@ public enum GridCommand
 /// <summary>The keys of the grid commands (RomRaider's, with some additions).</summary>
 public static class GridCommands
 {
-    public static GridCommand? FromKeys(Keys keyData) => keyData switch
+    /// <summary>The command of a key combination, or <see cref="GridCommand.None"/>.</summary>
+    public static GridCommand FromKeys(Keys keyData) => keyData switch
     {
         Keys.Control | Keys.Up => GridCommand.IncrementCoarse,
         Keys.Control | Keys.Down => GridCommand.DecrementCoarse,
@@ -43,17 +45,18 @@ public static class GridCommands
         Keys.Control | Keys.Z => GridCommand.Undo,
         Keys.Control | Keys.Y => GridCommand.Redo,
         Keys.Control | Keys.Shift | Keys.Z => GridCommand.Redo,
-        _ => null,
+        _ => GridCommand.None,
     };
 
-    public static GridCommand? FromChar(char ch) => ch switch
+    /// <summary>The command of a typed character, or <see cref="GridCommand.None"/>.</summary>
+    public static GridCommand FromChar(char ch) => ch switch
     {
         '+' => GridCommand.IncrementCoarse,
         '_' => GridCommand.DecrementCoarse,
         ']' => GridCommand.IncrementFine,
         '[' => GridCommand.DecrementFine,
         '*' => GridCommand.Multiply,
-        _ => null,
+        _ => GridCommand.None,
     };
 
     /// <summary>Whether typing <paramref name="ch"/> on a cell starts entering a value.</summary>

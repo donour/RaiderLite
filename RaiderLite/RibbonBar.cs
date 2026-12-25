@@ -336,7 +336,7 @@ public sealed class RibbonBar : Panel
         return strip;
     }
 
-    private ToolStripButton Button(string text, char glyph, string tip, Action action, List<ToolStripItem>? list, Color? color = null)
+    private ToolStripButton Button(string text, char glyph, string tip, Action action, List<ToolStripItem>? list, Color color = default)
     {
         var button = new ToolStripButton();
         SetUp(button, text, glyph, tip, color);
@@ -349,7 +349,7 @@ public sealed class RibbonBar : Panel
     private ToolStripSplitButton SplitButton(string text, char glyph, string tip, Action action, params (string Text, Action Action)[] more)
     {
         var button = new ToolStripSplitButton();
-        SetUp(button, text, glyph, tip, null);
+        SetUp(button, text, glyph, tip, IconColor);
         button.ButtonClick += (_, _) => action();
         foreach (var (itemText, itemAction) in more)
             button.DropDownItems.Add(itemText, null, (_, _) => itemAction());
@@ -357,10 +357,10 @@ public sealed class RibbonBar : Panel
         return button;
     }
 
-    private void SetUp(ToolStripItem button, string text, char glyph, string tip, Color? color)
+    private void SetUp(ToolStripItem button, string text, char glyph, string tip, Color color)
     {
         button.Text = text;
-        button.Image = IconFont.Render(glyph, Px(16), color ?? IconColor);
+        button.Image = IconFont.Render(glyph, Px(16), color.IsEmpty ? IconColor : color);
         button.ImageScaling = ToolStripItemImageScaling.None;
         button.TextImageRelation = TextImageRelation.ImageBeforeText;
         button.DisplayStyle = ToolStripItemDisplayStyle.ImageAndText;

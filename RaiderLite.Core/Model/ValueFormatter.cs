@@ -48,9 +48,10 @@ public static partial class ValueFormatter
         string flags = m.Groups[1].Value;
         // Bounded so a malformed definition format can't overflow or build huge strings.
         int width = int.TryParse(m.Groups[2].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int w) ? Math.Min(w, 32) : 0;
-        int? precision = m.Groups[3].Success && m.Groups[3].Value.Length > 0
-            ? (int.TryParse(m.Groups[3].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int p) ? Math.Min(p, 15) : 15)
-            : null;
+        // The digits after the point, empty if the pattern doesn't say.
+        string precision = m.Groups[3].Value.Length == 0 ? ""
+            : (int.TryParse(m.Groups[3].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int p) ? Math.Min(p, 15) : 15).ToString(CultureInfo.InvariantCulture);
+        string decimals = precision.Length > 0 ? precision : "6";
         char conv = m.Groups[4].Value[0];
         bool zeroPad = flags.Contains('0');
         bool leftAlign = flags.Contains('-');
@@ -60,10 +61,10 @@ public static partial class ValueFormatter
             'x' => ((long)Math.Round(value)).ToString("x", CultureInfo.InvariantCulture),
             'X' => ((long)Math.Round(value)).ToString("X", CultureInfo.InvariantCulture),
             'd' or 'i' => ((long)Math.Round(value)).ToString(CultureInfo.InvariantCulture),
-            'f' => value.ToString("F" + (precision ?? 6), culture),
-            'e' => value.ToString("e" + (precision ?? 6), culture),
-            'E' => value.ToString("E" + (precision ?? 6), culture),
-            _ => value.ToString("G" + (precision?.ToString(CultureInfo.InvariantCulture) ?? ""), culture),
+            'f' => value.ToString("F" + decimals, culture),
+            'e' => value.ToString("e" + decimals, culture),
+            'E' => value.ToString("E" + decimals, culture),
+            _ => value.ToString("G" + precision, culture),
         };
 
         if (conv is 'x' or 'X' && value < 0)

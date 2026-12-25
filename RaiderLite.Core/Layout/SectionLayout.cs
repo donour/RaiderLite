@@ -59,16 +59,17 @@ public static partial class SectionLayout
         for (int i = 0; i < sizes.Count; i++)
         {
             var size = sizes[i];
-            Point? best = null;
+            // The left end of the page always counts, so there is a place for every block.
+            var place = new Point(0, int.MaxValue);
             foreach (var (x, _, _) in edge)
             {
                 if (x > 0 && x + size.Width > width)
                     break;
                 int y = edge.Where(s => s.X < x + size.Width + gap && s.Right > x).Max(s => s.Y);
-                if (best == null || y < best.Value.Y)
-                    best = new Point(x, y);
+                if (y < place.Y)
+                    place = new Point(x, y);
             }
-            var place = places[i] = best!.Value;
+            places[i] = place;
 
             int left = place.X, right = left + size.Width + gap;
             var next = new List<(int X, int Right, int Y)>();

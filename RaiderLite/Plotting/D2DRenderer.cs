@@ -6,18 +6,19 @@ using Color = System.Drawing.Color;
 
 namespace RaiderLite.Plotting;
 
+internal sealed record Direct2DFactories(ID2D1Factory Factory, IDWriteFactory Write);
+
 /// <summary>
 /// Shared Direct2D and DirectWrite factories. Created once per process and used only on the
 /// UI thread; they live as long as the program, so they are never disposed.
 /// </summary>
 internal static class Direct2D
 {
-    private static ID2D1Factory? _factory;
-    private static IDWriteFactory? _dwrite;
+    private static Direct2DFactories? _factories;
     private static bool _failed;
 
     /// <summary>The factories, or null if Direct2D isn't available on this system.</summary>
-    public static (ID2D1Factory Factory, IDWriteFactory Write)? Factories
+    public static Direct2DFactories? Factories
     {
         get
         {
@@ -25,9 +26,7 @@ internal static class Direct2D
                 return null;
             try
             {
-                _factory ??= D2D1.D2D1CreateFactory<ID2D1Factory>();
-                _dwrite ??= DWrite.DWriteCreateFactory<IDWriteFactory>();
-                return (_factory, _dwrite);
+                return _factories ??= new Direct2DFactories(D2D1.D2D1CreateFactory<ID2D1Factory>(), DWrite.DWriteCreateFactory<IDWriteFactory>());
             }
             catch (Exception ex) when (ex is SharpGen.Runtime.SharpGenException or DllNotFoundException or EntryPointNotFoundException or InvalidOperationException)
             {

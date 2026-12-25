@@ -7,15 +7,21 @@ namespace RaiderLite.Core.Checksums;
 /// <param name="Name">What the range is, for the user.</param>
 /// <param name="Start">Offset of the first byte.</param>
 /// <param name="Length">Number of bytes.</param>
-/// <param name="StoredAt">Where the image stores the CRC the ECU compares with, if it does.</param>
-public sealed record CrcRegion(string Name, int Start, int Length, int? StoredAt = null)
+/// <param name="StoredAt">Where the image stores the CRC the ECU compares with, or <see cref="NotStored"/>.</param>
+public sealed record CrcRegion(string Name, int Start, int Length, int StoredAt = CrcRegion.NotStored)
 {
+    /// <summary><see cref="StoredAt"/> of a range whose CRC the image doesn't store.</summary>
+    public const int NotStored = -1;
+
     /// <summary>Offset of the last byte.</summary>
     public int Last => Start + Length - 1;
 
-    /// <summary>The CRC <paramref name="rom"/>'s image stores for this range now (a calibration's CVN), or null if it stores none.</summary>
-    public ushort? StoredCrc(Rom rom) =>
-        StoredAt is { } address ? BinaryPrimitives.ReadUInt16BigEndian(rom.Binary.AsSpan(address)) : null;
+    /// <summary>The CRC <paramref name="rom"/>'s image stores for this range now (a calibration's CVN); false if it stores none.</summary>
+    public bool TryReadStoredCrc(Rom rom, out ushort crc)
+    {
+        crc = StoredAt == NotStored ? (ushort)0 : BinaryPrimitives.ReadUInt16BigEndian(rom.Binary.AsSpan(StoredAt));
+        return StoredAt != NotStored;
+    }
 
     public override string ToString() => $"{Name}: 0x{Start:X4} to 0x{Last:X4}";
 }
@@ -43,7 +49,7 @@ public static class CrcSetter
     public static IReadOnlyList<CrcRegion> Regions(Rom rom)
     {
         var whole = new CrcRegion("Whole image", 0, rom.Binary.Length);
-        return LotusStoredCrc(rom) is { } storedAt
+        return TryFindLotusCrc(rom, out int storedAt)
             ? [new CrcRegion("Calibration (what the ECU checks)", LotusHeaderLength, storedAt - LotusHeaderLength, storedAt), whole]
             : [whole];
     }
@@ -52,18 +58,20 @@ public static class CrcSetter
     /// Where a Lotus calibration stores its CRC (the CVN), just past the data it covers: the table
     /// named "cvn" (T6) or "CRC stored" (T4e), else right after the four "unlock magic" bytes.
     /// </summary>
-    private static int? LotusStoredCrc(Rom rom)
+    private static bool TryFindLotusCrc(Rom rom, out int address)
     {
+        address = CrcRegion.NotStored;
         if (!rom.RomId.Make.Trim().Equals("Lotus", StringComparison.OrdinalIgnoreCase))
-            return null;
-        int? Find(string name, int storageType) => rom.Tables
-            .Where(t => t.StorageType == storageType && NameWithoutGroup(t).Equals(name, StringComparison.OrdinalIgnoreCase))
-            .Select(t => (int?)t.DataCells.First().Address)
-            .FirstOrDefault();
+            return false;
+        Table? Find(string name, int storageType) => rom.Tables
+            .FirstOrDefault(t => t.StorageType == storageType && NameWithoutGroup(t).Equals(name, StringComparison.OrdinalIgnoreCase));
 
-        int? address = Find("cvn", 2) ?? Find("CRC stored", 2) ?? Find("unlock magic", 1) + 4;
+        if ((Find("cvn", 2) ?? Find("CRC stored", 2)) is { } stored)
+            address = stored.DataCells.First().Address;
+        else if (Find("unlock magic", 1) is { } magic)
+            address = magic.DataCells.First().Address + 4;
         // Room for the two bytes to change before it, and for the CRC itself.
-        return address >= LotusHeaderLength + 2 && address <= rom.Binary.Length - 2 ? address : null;
+        return address >= LotusHeaderLength + 2 && address <= rom.Binary.Length - 2;
     }
 
     /// <summary>"cvn" for a table named "ecu: cvn".</summary>
@@ -169,7 +177,7 @@ public sealed class CrcPlan
         var unknown = new[] { Address, Address + 1 }.Where(a => Rom.TablesAt(a).Count == 0).ToList();
         if (unknown.Count > 0)
             _warnings.Add($"The definition doesn't say what {string.Join(" and ", unknown.Select(a => $"0x{a:X4}"))} {(unknown.Count == 1 ? "is" : "are")} for: check that the ECU doesn't use {(unknown.Count == 1 ? "it" : "them")}.");
-        if (Region.StoredCrc(Rom) is { } stored && stored != Desired)
+        if (Region.TryReadStoredCrc(Rom, out ushort stored) && stored != Desired)
             _warnings.Add($"The ECU compares this CRC with the CVN stored at 0x{Region.StoredAt:X4}, which is 0x{stored:X4}. They won't match.");
         if (Rom.TotalChecksums > 0)
             _warnings.Add("Saving recalculates this image's checksums, which can change the CRC again.");

@@ -27,8 +27,10 @@ public sealed class SectionForm : TableEditorForm
     private bool _refreshPending;
     private Table? _boundTable;
 
-    private Rectangle? _filledBounds;
-    private Rectangle? _boundsBeforeFill;
+    /// <summary>The bounds that fill the table area; empty until the window has filled it.</summary>
+    private Rectangle _filledBounds;
+    /// <summary>Empty when there is no place to return to.</summary>
+    private Rectangle _boundsBeforeFill;
 
     public SectionForm(MainForm main, Rom rom, string path, IReadOnlyList<Table> tables) : base(main)
     {
@@ -253,7 +255,7 @@ public sealed class SectionForm : TableEditorForm
             if (_rescaled.Count > 0)
             {
                 _view.Remeasure([.. _rescaled]);
-                if (_rescaled.Contains(ActiveTable!))
+                if (ActiveTable is { } active && _rescaled.Contains(active))
                     BindToolbar();
             }
             _view.RefreshTables([.. _changed.Except(_rescaled)]);
@@ -265,24 +267,24 @@ public sealed class SectionForm : TableEditorForm
 
     // ----- window -----
 
-    /// <summary>Bounds to open at (where this section was last), or null to fill the table area.</summary>
+    /// <summary>Bounds to open at (where this section was last), or empty to fill the table area.</summary>
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-    public Rectangle? InitialBounds { get; set; }
+    public Rectangle InitialBounds { get; set; }
 
     /// <summary>Whether the window fills the table area (and follows its size) rather than having a place of its own.</summary>
-    public bool FillsArea => (WindowState == FormWindowState.Normal ? Bounds : RestoreBounds) == _filledBounds;
+    public bool FillsArea => !_filledBounds.IsEmpty && (WindowState == FormWindowState.Normal ? Bounds : RestoreBounds) == _filledBounds;
 
     private void Fill()
     {
         _filledBounds = new Rectangle(Point.Empty, _main.MdiClientArea);
-        Bounds = _filledBounds.Value;
+        Bounds = _filledBounds;
         // Not quite what was asked for if the area is smaller than the window can be.
         _filledBounds = Bounds;
     }
 
     internal void OnEditorAreaResized()
     {
-        if (_filledBounds != null && WindowState == FormWindowState.Normal && FillsArea && !_main.MdiClientArea.IsEmpty)
+        if (WindowState == FormWindowState.Normal && FillsArea && !_main.MdiClientArea.IsEmpty)
             Fill();
     }
 
@@ -295,7 +297,9 @@ public sealed class SectionForm : TableEditorForm
         else if (FillsArea)
         {
             var area = _main.MdiClientArea;
-            Bounds = _boundsBeforeFill ?? new Rectangle(area.Width / 8, area.Height / 8, area.Width * 3 / 4, area.Height * 3 / 4);
+            Bounds = _boundsBeforeFill.IsEmpty
+                ? new Rectangle(area.Width / 8, area.Height / 8, area.Width * 3 / 4, area.Height * 3 / 4)
+                : _boundsBeforeFill;
             KeepInView();
         }
         else
@@ -309,14 +313,14 @@ public sealed class SectionForm : TableEditorForm
     {
         base.OnLoad(e);
         // MDI applies a default size and position when the child is shown, so size here.
-        if (InitialBounds is { } saved)
+        if (InitialBounds.IsEmpty)
         {
-            Bounds = saved;
-            KeepInView();
+            Fill();
         }
         else
         {
-            Fill();
+            Bounds = InitialBounds;
+            KeepInView();
         }
     }
 

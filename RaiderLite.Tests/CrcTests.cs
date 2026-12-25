@@ -79,9 +79,9 @@ public class CrcTests
     {
         var regions = CrcSetter.Regions(Load(Cvn));
         Assert.Equal(2, regions.Count);
-        Assert.Equal((0x20, 0xFE - 0x20, 0xFE), (regions[0].Start, regions[0].Length, regions[0].StoredAt!.Value));
+        Assert.Equal((0x20, 0xFE - 0x20, 0xFE), (regions[0].Start, regions[0].Length, regions[0].StoredAt));
         Assert.Equal(0xFD, regions[0].Last);
-        Assert.Equal((0, 256, null), (regions[1].Start, regions[1].Length, regions[1].StoredAt));
+        Assert.Equal((0, 256, CrcRegion.NotStored), (regions[1].Start, regions[1].Length, regions[1].StoredAt));
     }
 
     [Fact]
@@ -98,14 +98,15 @@ public class CrcTests
         (image[0xFE], image[0xFF]) = (0xF7, 0xCA);
         var rom = Load(Cvn, image);
         var regions = CrcSetter.Regions(rom);
-        Assert.Equal((ushort)0xF7CA, regions[0].StoredCrc(rom));
-        Assert.Null(regions[1].StoredCrc(rom));
+        Assert.Equal(0xF7CA, Stored(regions[0]));
+        Assert.Equal(-1, Stored(regions[1]));
+        int Stored(CrcRegion region) => region.TryReadStoredCrc(rom, out ushort crc) ? crc : -1;
 
         // Setting the CRC leaves it alone; editing its table changes it.
         CrcSetter.Plan(rom, regions[0], 0x40, 0x1234).Apply();
-        Assert.Equal((ushort)0xF7CA, regions[0].StoredCrc(rom));
+        Assert.Equal(0xF7CA, Stored(regions[0]));
         rom.GetTable("ecu: cvn")!.Cells[0].SetBinValue(0x1234);
-        Assert.Equal((ushort)0x1234, regions[0].StoredCrc(rom));
+        Assert.Equal(0x1234, Stored(regions[0]));
     }
 
     [Theory]

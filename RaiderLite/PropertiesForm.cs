@@ -70,7 +70,7 @@ public sealed class PropertiesForm : DialogBase
         if (table.RamOffset != 0)
             yield return ("File offset", $"0x{table.StorageAddress - table.RamOffset:X} (RAM offset 0x{table.RamOffset:X})");
         yield return ("Storage type", StorageType.Describe(table.StorageType, table.Signed));
-        yield return ("Endian", table.MemModelEndian is { } mm ? $"{mm} (memory model)" : table.Endian.ToString());
+        yield return ("Endian", table.MemModelEndian == MemoryModelEndian.None ? table.Endian.ToString() : $"{table.MemModelEndian} (memory model)");
         switch (table)
         {
             case Table3D t3:

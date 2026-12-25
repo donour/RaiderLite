@@ -67,7 +67,7 @@ public sealed class HelpTopic
     public string PlainText { get; }
 
     /// <summary>Every link target on the page, in order.</summary>
-    public IEnumerable<string> Links => AllRuns().Where(r => r.Link != null).Select(r => r.Link!);
+    public IEnumerable<string> Links => AllRuns().Select(r => r.Link).OfType<string>();
 
     /// <summary>The anchors of the page's headings.</summary>
     public IEnumerable<string> Anchors => Blocks.OfType<HelpHeading>().Select(h => h.Anchor);
@@ -179,7 +179,7 @@ public sealed class HelpTopic
                 Flush();
                 continue;
             }
-            if (HeadingLevel(line) is int level)
+            if (TryHeading(line, out int level))
             {
                 Flush();
                 var (text, anchor) = SplitAnchor(line[(level + 1)..].Trim());
@@ -204,14 +204,14 @@ public sealed class HelpTopic
                 tableRows.Add(cells);
                 continue;
             }
-            if (ListItem(line) is { } item)
+            if (TryListItem(line, out bool itemNumbered, out var itemText))
             {
                 if (items.Count == 0)
                 {
                     Flush();
-                    numbered = item.Numbered;
+                    numbered = itemNumbered;
                 }
-                items.Add(new StringBuilder(item.Text));
+                items.Add(new StringBuilder(itemText));
                 continue;
             }
             // Other lines continue a note or list item (a blank line ends them), as in Markdown.
@@ -236,12 +236,12 @@ public sealed class HelpTopic
         return new HelpTopic(id, title.Text, blocks);
     }
 
-    private static int? HeadingLevel(string line)
+    private static bool TryHeading(string line, out int level)
     {
-        int level = 0;
+        level = 0;
         while (level < line.Length && line[level] == '#')
             level++;
-        return level is >= 1 and <= 3 && level < line.Length && line[level] == ' ' ? level : null;
+        return level is >= 1 and <= 3 && level < line.Length && line[level] == ' ';
     }
 
     private static (string Text, string? Anchor) SplitAnchor(string heading)
@@ -265,20 +265,27 @@ public sealed class HelpTopic
         return sb.ToString().TrimEnd('-');
     }
 
-    private static (bool Numbered, string Text)? ListItem(string line)
+    private static bool TryListItem(string line, out bool numbered, out string text)
     {
+        numbered = false;
+        text = "";
         var t = line.TrimStart();
         // Only items at the left margin start a new item; deeper ones continue the last.
         if (line.Length - t.Length > 1)
-            return null;
+            return false;
         if (t.StartsWith("- ", StringComparison.Ordinal) || t.StartsWith("* ", StringComparison.Ordinal))
-            return (false, t[2..].Trim());
+        {
+            text = t[2..].Trim();
+            return true;
+        }
         int digits = 0;
         while (digits < t.Length && char.IsAsciiDigit(t[digits]))
             digits++;
-        if (digits > 0 && digits + 1 < t.Length && t[digits] == '.' && t[digits + 1] == ' ')
-            return (true, t[(digits + 2)..].Trim());
-        return null;
+        if (digits == 0 || digits + 1 >= t.Length || t[digits] != '.' || t[digits + 1] != ' ')
+            return false;
+        numbered = true;
+        text = t[(digits + 2)..].Trim();
+        return true;
     }
 
     /// <summary>The cells of a "| a | b |" row; "\|" is a bar inside a cell.</summary>
@@ -363,12 +370,12 @@ public sealed class HelpTopic
                 Emit(style() | HelpRunStyle.Code);
                 i = end;
             }
-            else if (c == '[' && FindLink(text, i) is { } link)
+            else if (c == '[' && TryFindLink(text, i, out var linkText, out var target, out int linkEnd))
             {
                 Emit(style());
-                sb.Append(Unescape(link.Text.Replace("**", "")));
-                Emit(style(), link.Target);
-                i = link.End;
+                sb.Append(Unescape(linkText.Replace("**", "")));
+                Emit(style(), target);
+                i = linkEnd;
             }
             else
             {
@@ -380,15 +387,18 @@ public sealed class HelpTopic
     }
 
     /// <summary>A "[text](target)" starting at <paramref name="start"/>, and the index of its ")".</summary>
-    private static (string Text, string Target, int End)? FindLink(string text, int start)
+    private static bool TryFindLink(string text, int start, out string linkText, out string target, out int end)
     {
+        linkText = target = "";
+        end = -1;
         int close = text.IndexOf("](", start + 1, StringComparison.Ordinal);
         if (close < 0 || text.IndexOf('[', start + 1, close - start - 1) >= 0)
-            return null;
-        int end = text.IndexOf(')', close + 2);
+            return false;
+        end = text.IndexOf(')', close + 2);
         if (end < 0)
-            return null;
-        var target = text[(close + 2)..end].Trim();
-        return target.Length == 0 ? null : (text[(start + 1)..close], target, end);
+            return false;
+        linkText = text[(start + 1)..close];
+        target = text[(close + 2)..end].Trim();
+        return target.Length > 0;
     }
 }

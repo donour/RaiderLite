@@ -113,7 +113,7 @@ internal sealed class TunesPanel : UserControl
         {
             if (e.KeyCode == Keys.Delete && _timeline.SelectedTimelineItems.Any(i => i.Revision != null))
             {
-                DeleteRevisions(_timeline.SelectedTimelineItems.Where(i => i.Revision != null).Select(i => i.Revision!).ToList());
+                DeleteRevisions(_timeline.SelectedTimelineItems.Select(i => i.Revision).OfType<Revision>().ToList());
                 e.Handled = e.SuppressKeyPress = true;
             }
         };
@@ -334,7 +334,7 @@ internal sealed class TunesPanel : UserControl
         {
             var rows = TimelineLayout.Build(TimelineLayout.NodesFor(car, showHidden), DateTime.Now, _expanded);
             items = rows.Select(row => row.Fold is { } fold
-                    ? new TimelineItem(row, null, fold.Members.Select(n => car.Get(n)!).ToList())
+                    ? new TimelineItem(row, null, fold.Members.Select(car.Get).OfType<Revision>().ToList())
                     : new TimelineItem(row, car.Get(row.Number), []))
                 .ToList();
         }
@@ -364,7 +364,7 @@ internal sealed class TunesPanel : UserControl
             _details.ShowFold(selected[0]);
         else if (selected.Count == 2 && selected.All(i => i.Revision != null))
         {
-            var pair = selected.Select(i => i.Revision!).OrderBy(x => x.Number).ToList();
+            var pair = selected.Select(i => i.Revision).OfType<Revision>().OrderBy(x => x.Number).ToList();
             _details.ShowComparison(session, pair[0], pair[1]);
         }
         else
@@ -431,9 +431,9 @@ internal sealed class TunesPanel : UserControl
             }
             menu.Items.Add(new ToolStripSeparator());
         }
-        else if (anchor == _timeline && selected.Count > 1 && selected.All(i => i.Revision != null) && selected.Any(i => i.Revision!.Number != 0))
+        else if (anchor == _timeline && selected.Count > 1 && selected.All(i => i.Revision != null) && selected.Any(i => i.Revision is { Number: not 0 }))
         {
-            var revisions = selected.Select(i => i.Revision!).ToList();
+            var revisions = selected.Select(i => i.Revision).OfType<Revision>().ToList();
             menu.Items.Add($"&Delete {revisions.Count(r => r.Number != 0)} Revisions...", null, (_, _) => DeleteRevisions(revisions));
             menu.Items.Add(new ToolStripSeparator());
         }
@@ -499,8 +499,8 @@ internal sealed class TunesPanel : UserControl
     private void ShowChanged(Revision revision)
     {
         RebuildTimeline(select: [revision.Number]);
-        if (_timeline.SelectedItems.Count == 0 && revision.Parent is int parent)
-            RebuildTimeline(select: [parent]);
+        if (_timeline.SelectedItems.Count == 0 && revision.Parent != Revision.NoParent)
+            RebuildTimeline(select: [revision.Parent]);
     }
 
     private void DeleteRevisions(IEnumerable<Revision> revisions)

@@ -15,11 +15,11 @@ public sealed class SettingsForm : DialogBase
     private readonly CheckBox _colorAxis = new() { Text = "Colour axis cells", AutoSize = true };
     private readonly CheckBox _sortTree = new() { Text = "Sort tables alphabetically", AutoSize = true };
     private readonly CheckBox _groupTree = new() { Text = "Group categories with many tables into folders by name", AutoSize = true };
-    private readonly NumericUpDown _groupThreshold = new() { Minimum = TableTreeGrouping.MinThreshold, Maximum = 1000, Width = 70 };
+    private readonly NumericUpDown _groupThreshold = new() { Minimum = TableTreeGrouping.MinThreshold, Maximum = AppSettings.MaxTableGroupThreshold, Width = 70 };
     private readonly CheckBox _showGraphs = new() { Text = "Show graphs when opening tables (Ctrl+G toggles)", AutoSize = true };
     private readonly CheckBox _singleClick = new() { Text = "Open and close tables with a single click (otherwise double-click)", AutoSize = true };
-    private readonly NumericUpDown _cellWidth = new() { Minimum = 24, Maximum = 200, Width = 70 };
-    private readonly NumericUpDown _cellHeight = new() { Minimum = 14, Maximum = 60, Width = 70 };
+    private readonly NumericUpDown _cellWidth = new() { Minimum = AppSettings.MinCellWidth, Maximum = AppSettings.MaxCellWidth, Width = 70 };
+    private readonly NumericUpDown _cellHeight = new() { Minimum = AppSettings.MinCellHeight, Maximum = AppSettings.MaxCellHeight, Width = 70 };
     private readonly TextBox _tuneLibrary = new() { Width = 300 };
     private readonly Dictionary<string, Button> _colorButtons = [];
     private readonly ToolTip _tips = new();
@@ -43,11 +43,11 @@ public sealed class SettingsForm : DialogBase
         _colorAxis.Checked = settings.ColorAxis;
         _sortTree.Checked = settings.SortTableTree;
         _groupTree.Checked = settings.GroupLargeCategories;
-        _groupThreshold.Value = Math.Clamp(settings.TableGroupThreshold, TableTreeGrouping.MinThreshold, 1000);
+        _groupThreshold.Value = Math.Clamp(settings.TableGroupThreshold, TableTreeGrouping.MinThreshold, AppSettings.MaxTableGroupThreshold);
         _singleClick.Checked = settings.SingleClickTables;
         _showGraphs.Checked = settings.ShowGraphsByDefault;
-        _cellWidth.Value = Math.Clamp(settings.CellWidth, 24, 200);
-        _cellHeight.Value = Math.Clamp(settings.CellHeight, 14, 60);
+        _cellWidth.Value = Math.Clamp(settings.CellWidth, AppSettings.MinCellWidth, AppSettings.MaxCellWidth);
+        _cellHeight.Value = Math.Clamp(settings.CellHeight, AppSettings.MinCellHeight, AppSettings.MaxCellHeight);
 
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Padding = new Padding(10) };
         void Row(string label, Control control)

@@ -52,12 +52,13 @@ public class ByteCodecTests
     [Fact]
     public void FloatsAreBigEndianUnlessMemModelSaysLittle()
     {
-        var big = ByteCodec.EncodeFloat(1.5f, null);
+        var big = ByteCodec.EncodeFloat(1.5f, MemoryModelEndian.None);
         Assert.Equal(new byte[] { 0x3F, 0xC0, 0, 0 }, big);
-        Assert.Equal(1.5f, ByteCodec.ReadFloat(big, 0, null));
-        var little = ByteCodec.EncodeFloat(1.5f, Endian.Little);
+        Assert.Equal(1.5f, ByteCodec.ReadFloat(big, 0, MemoryModelEndian.None));
+        Assert.Equal(big, ByteCodec.EncodeFloat(1.5f, MemoryModelEndian.Big));
+        var little = ByteCodec.EncodeFloat(1.5f, MemoryModelEndian.Little);
         Assert.Equal(new byte[] { 0, 0, 0xC0, 0x3F }, little);
-        Assert.Equal(1.5f, ByteCodec.ReadFloat(little, 0, Endian.Little));
+        Assert.Equal(1.5f, ByteCodec.ReadFloat(little, 0, MemoryModelEndian.Little));
     }
 
     [Theory]

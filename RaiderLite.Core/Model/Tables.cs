@@ -242,9 +242,11 @@ public class Table3D : Table
         base.SetCurrentScale(scale);
     }
 
-    private (int x1, int y1, int x2, int y2)? SelectionBounds()
+    /// <summary>The smallest block that holds every selected data cell; false if none is selected.</summary>
+    private bool TryGetSelectionBounds(out int x1, out int y1, out int x2, out int y2)
     {
-        int x1 = int.MaxValue, y1 = int.MaxValue, x2 = -1, y2 = -1;
+        x1 = y1 = int.MaxValue;
+        x2 = y2 = -1;
         for (int x = 0; x < _data.GetLength(0); x++)
         {
             for (int y = 0; y < _data.GetLength(1); y++)
@@ -257,23 +259,22 @@ public class Table3D : Table
                 y2 = Math.Max(y2, y);
             }
         }
-        return x2 < 0 ? null : (x1, y1, x2, y2);
+        return x2 >= 0;
     }
 
     /// <summary>Interpolates down each selected column, along the Y axis.</summary>
     public override void VerticalInterpolate()
     {
-        var b = SelectionBounds();
-        if (b is { } s && s.y2 - s.y1 > 1)
+        if (TryGetSelectionBounds(out int x1, out int y1, out int x2, out int y2) && y2 - y1 > 1)
         {
             var axis = _yAxis.Cells;
-            double startX = Table2D.AxisPosition(axis, s.y1);
-            double endX = Table2D.AxisPosition(axis, s.y2);
-            for (int i = s.x1; i <= s.x2; i++)
+            double startX = Table2D.AxisPosition(axis, y1);
+            double endX = Table2D.AxisPosition(axis, y2);
+            for (int i = x1; i <= x2; i++)
             {
-                double startY = _data[i, s.y1].BinValue;
-                double endY = _data[i, s.y2].BinValue;
-                for (int j = s.y1 + 1; j < s.y2; j++)
+                double startY = _data[i, y1].BinValue;
+                double endY = _data[i, y2].BinValue;
+                for (int j = y1 + 1; j < y2; j++)
                     SetInterpolated(_data[i, j], LinearInterpolation(Table2D.AxisPosition(axis, j), startX, endX, startY, endY));
             }
         }
@@ -283,17 +284,16 @@ public class Table3D : Table
     /// <summary>Interpolates along each selected row, along the X axis.</summary>
     public override void HorizontalInterpolate()
     {
-        var b = SelectionBounds();
-        if (b is { } s && s.x2 - s.x1 > 1)
+        if (TryGetSelectionBounds(out int x1, out int y1, out int x2, out int y2) && x2 - x1 > 1)
         {
             var axis = _xAxis.Cells;
-            double startX = Table2D.AxisPosition(axis, s.x1);
-            double endX = Table2D.AxisPosition(axis, s.x2);
-            for (int i = s.y1; i <= s.y2; i++)
+            double startX = Table2D.AxisPosition(axis, x1);
+            double endX = Table2D.AxisPosition(axis, x2);
+            for (int i = y1; i <= y2; i++)
             {
-                double startY = _data[s.x1, i].BinValue;
-                double endY = _data[s.x2, i].BinValue;
-                for (int j = s.x1 + 1; j < s.x2; j++)
+                double startY = _data[x1, i].BinValue;
+                double endY = _data[x2, i].BinValue;
+                for (int j = x1 + 1; j < x2; j++)
                     SetInterpolated(_data[j, i], LinearInterpolation(Table2D.AxisPosition(axis, j), startX, endX, startY, endY));
             }
         }

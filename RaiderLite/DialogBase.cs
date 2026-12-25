@@ -31,16 +31,21 @@ public abstract class DialogBase : Form
             var cancelButton = new Button { Text = "Cancel", DialogResult = DialogResult.Cancel, AutoSize = true, MinimumSize = new Size(80, 0) };
             ButtonPanel.Controls.Add(cancelButton);
             CancelButton = cancelButton;
+            DismissButton = cancelButton;
         }
         else
         {
             CancelButton = ok;
+            DismissButton = ok;
         }
         Controls.Add(ButtonPanel);
     }
 
     /// <summary>The OK (or Close) button.</summary>
     protected Button OkButton { get; }
+
+    /// <summary>The Cancel button, or the only button of a dialog without one.</summary>
+    protected Button DismissButton { get; }
 
     /// <summary>
     /// The help page about this dialog ("id" or "id#anchor"): F1 and the title bar's ? button

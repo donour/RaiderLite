@@ -188,12 +188,10 @@ public sealed class CellDisplay(Table table, Func<bool> comparing, Func<DataCell
         if (gc.Cell is { IsStatic: false } cell)
         {
             double before = comparing() ? reference(cell) : cell.OriginalValue;
-            Color? border = cell.BinValue > before ? settings.IncreaseBorder
-                : cell.BinValue < before ? settings.DecreaseBorder
-                : null;
-            if (border is { } b)
+            bool increased = cell.BinValue > before;
+            if (increased || cell.BinValue < before)
             {
-                using var pen = new Pen(b, 2);
+                using var pen = new Pen(increased ? settings.IncreaseBorder : settings.DecreaseBorder, 2);
                 graphics.DrawRectangle(pen, bounds.X + 1, bounds.Y + 1, bounds.Width - 3, bounds.Height - 3);
             }
         }

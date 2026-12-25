@@ -640,9 +640,8 @@ public sealed partial class MainForm : Form
             int preferred = preferredXmlId == null
                 ? -1
                 : matches.FindIndex(m => string.Equals(m.Info.Id.XmlId, preferredXmlId, StringComparison.OrdinalIgnoreCase));
-            (DefinitionDocument Doc, RomDefinitionInfo Info)? chosen = matches.Count > 0 ? matches[Math.Max(0, preferred)] : null;
-            chosen ??= ChooseDefinitionManually(path, image, errors);
-            if (chosen is not { } c)
+            var c = matches.Count > 0 ? matches[Math.Max(0, preferred)] : ChooseDefinitionManually(path, image, errors);
+            if (c == null)
             {
                 SetStatus("Open cancelled.");
                 return null;
@@ -690,9 +689,9 @@ public sealed partial class MainForm : Form
     /// The definitions in <paramref name="definitionFiles"/> that match <paramref name="image"/>, most
     /// specific first (definition list order otherwise); problems go to <paramref name="errors"/>.
     /// </summary>
-    private List<(DefinitionDocument Doc, RomDefinitionInfo Info)> FindDefinitionMatches(IReadOnlyList<string> definitionFiles, byte[] image, List<string> errors)
+    private List<DefinitionMatch> FindDefinitionMatches(IReadOnlyList<string> definitionFiles, byte[] image, List<string> errors)
     {
-        var found = new List<(DefinitionDocument Doc, RomDefinitionInfo Info)>();
+        var found = new List<DefinitionMatch>();
         foreach (var defPath in definitionFiles)
         {
             if (!File.Exists(defPath))
@@ -703,7 +702,7 @@ public sealed partial class MainForm : Form
             try
             {
                 var doc = LoadDefinition(defPath);
-                found.AddRange(doc.FindMatches(image).Select(info => (doc, info)));
+                found.AddRange(doc.FindMatches(image).Select(info => new DefinitionMatch(doc, info)));
             }
             catch (DefinitionException ex)
             {
@@ -714,7 +713,7 @@ public sealed partial class MainForm : Form
     }
 
     /// <summary>No configured definition matched: let the user pick a file and, if needed, a rom in it.</summary>
-    private (DefinitionDocument, RomDefinitionInfo)? ChooseDefinitionManually(string imagePath, byte[] image, List<string> errors)
+    private DefinitionMatch? ChooseDefinitionManually(string imagePath, byte[] image, List<string> errors)
     {
         var message = $"No definition matched {Path.GetFileName(imagePath)}.";
         if (AppSettings.Current.DefinitionFiles.Count == 0)
@@ -762,7 +761,7 @@ public sealed partial class MainForm : Form
             AppSettings.Current.DefinitionFiles.Add(dialog.FileName);
             AppSettings.Current.Save();
         }
-        return (doc, info);
+        return new DefinitionMatch(doc, info);
     }
 
     private void ReportLoad(Rom rom)
@@ -1487,8 +1486,11 @@ public sealed partial class MainForm : Form
         if (form.Rom is not { } rom)
             return;
         // Section windows fill the table area unless they were given another place.
-        var bounds = form.FillsArea ? null : (Rectangle?)(form.WindowState == FormWindowState.Normal ? form.Bounds : form.RestoreBounds);
-        AppSettings.Current.SetTableWindow(SectionWindowKey(rom, form.Path), bounds);
+        var key = SectionWindowKey(rom, form.Path);
+        if (form.FillsArea)
+            AppSettings.Current.ForgetTableWindow(key);
+        else
+            AppSettings.Current.SetTableWindow(key, form.WindowState == FormWindowState.Normal ? form.Bounds : form.RestoreBounds);
         _openSections.Remove((rom, form.Path));
         if (_activeEditor == form)
             OnEditorActivated(null);

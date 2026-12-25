@@ -38,7 +38,7 @@ public static class WindowArrangement
         // It needs room for two columns of at least the minimum width.
         if (sizes.Count >= 2 && area.Width >= 2 * minimum.Width)
             candidates.Add(MainAndStack(sizes, area, minimum));
-        return candidates.MaxBy(c => Shown(sizes, c))!;
+        return candidates.OrderByDescending(c => Shown(sizes, c)).First();
     }
 
     /// <summary>The share of each window's preferred size that a layout shows, summed.</summary>

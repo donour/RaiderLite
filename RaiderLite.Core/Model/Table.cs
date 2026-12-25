@@ -50,7 +50,7 @@ public abstract class Table
     public Endian Endian { get; set; } = Endian.Big;
 
     /// <summary>Memory model byte order from the romid, overriding table endian when set.</summary>
-    public Endian? MemModelEndian { get; set; }
+    public MemoryModelEndian MemModelEndian { get; set; }
 
     public bool Flip { get; set; }
 

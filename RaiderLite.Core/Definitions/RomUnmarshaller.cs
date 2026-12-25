@@ -14,7 +14,7 @@ public sealed class RomUnmarshaller
     private readonly Dictionary<string, int> _tableAddresses = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Scale> _scales = new(StringComparer.Ordinal);
     private readonly List<string> _warnings = [];
-    private Endian? _memModelEndian;
+    private MemoryModelEndian _memModelEndian;
 
     private sealed class TableOmittedException : Exception;
 
@@ -156,7 +156,7 @@ public sealed class RomUnmarshaller
     }
 
     /// <summary>Overlays the fields of a &lt;romid&gt; element onto <paramref name="romId"/>.</summary>
-    internal static void ParseRomId(XElement romIdNode, RomId romId, Action<Endian?> memModelEndian, Action<string>? warn = null)
+    internal static void ParseRomId(XElement romIdNode, RomId romId, Action<MemoryModelEndian> memModelEndian, Action<string>? warn = null)
     {
         foreach (var n in romIdNode.Elements())
         {
@@ -191,7 +191,7 @@ public sealed class RomUnmarshaller
                     romId.MemModel = text;
                     var endian = Xml.Attr(n, "endian");
                     if (endian != null)
-                        memModelEndian(endian.Equals("little", StringComparison.OrdinalIgnoreCase) ? Endian.Little : Endian.Big);
+                        memModelEndian(endian.Equals("little", StringComparison.OrdinalIgnoreCase) ? MemoryModelEndian.Little : MemoryModelEndian.Big);
                     break;
                 case "filesize":
                     try { romId.FileSize = ByteCodec.ParseFileSize(text); }
@@ -310,7 +310,7 @@ public sealed class RomUnmarshaller
             table.StorageType = StorageType.Parse(storageType);
         }
 
-        if (_memModelEndian == null)
+        if (_memModelEndian == MemoryModelEndian.None)
         {
             if (Xml.Attr(node, "endian") is { } endian)
                 table.Endian = ParseEndian(endian);
@@ -318,7 +318,7 @@ public sealed class RomUnmarshaller
         else
         {
             table.MemModelEndian = _memModelEndian;
-            table.Endian = _memModelEndian.Value;
+            table.Endian = _memModelEndian == MemoryModelEndian.Little ? Endian.Little : Endian.Big;
         }
 
         // RomRaider also applies the name lookup to axes, which can give an axis the

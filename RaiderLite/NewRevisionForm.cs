@@ -5,6 +5,7 @@ namespace RaiderLite;
 /// <summary>New Revision: what it is based on, its label and an optional first note.</summary>
 public sealed class NewRevisionForm : DialogBase
 {
+    private readonly Revision _suggested;
     private readonly ComboBox _basedOn = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 380 };
     private readonly TextBox _label = new() { Width = 380 };
     private readonly TextBox _note = new() { Width = 380, Height = 90, Multiline = true, AcceptsReturn = true, ScrollBars = ScrollBars.Vertical };
@@ -12,6 +13,7 @@ public sealed class NewRevisionForm : DialogBase
     public NewRevisionForm(Car car, Revision basedOn) : base("New Revision")
     {
         HelpTopic = "tunes#new-revisions";
+        _suggested = basedOn;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         AutoSize = true;
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
@@ -48,7 +50,7 @@ public sealed class NewRevisionForm : DialogBase
         };
     }
 
-    public Revision BasedOn => (Revision)_basedOn.SelectedItem!;
+    public Revision BasedOn => _basedOn.SelectedItem as Revision ?? _suggested;
 
     public string RevisionLabel => _label.Text.Trim();
 

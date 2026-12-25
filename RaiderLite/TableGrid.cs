@@ -233,7 +233,7 @@ public sealed class TableGrid : DataGridView
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
-        if (GridCommands.FromKeys(keyData) is { } c)
+        if (GridCommands.FromKeys(keyData) is var c and not GridCommand.None)
         {
             Command?.Invoke(this, c);
             return true;
@@ -249,7 +249,7 @@ public sealed class TableGrid : DataGridView
     protected override void OnKeyPress(KeyPressEventArgs e)
     {
         char ch = e.KeyChar;
-        if (GridCommands.FromChar(ch) is { } c)
+        if (GridCommands.FromChar(ch) is var c and not GridCommand.None)
         {
             Command?.Invoke(this, c);
             e.Handled = true;
@@ -276,17 +276,21 @@ public sealed class TableGrid : DataGridView
         Invalidate();
     }
 
-    /// <summary>The cell's position in the grid, for selecting from code.</summary>
-    public Point? FindCell(DataCell cell)
+    /// <summary>The cell's position in the grid, for selecting from code; false if it isn't in it.</summary>
+    public bool TryFindCell(DataCell cell, out Point position)
     {
         for (int r = 0; r < _map.GetLength(0); r++)
         {
             for (int c = 0; c < _map.GetLength(1); c++)
             {
                 if (ReferenceEquals(_map[r, c].Cell, cell))
-                    return new Point(c, r);
+                {
+                    position = new Point(c, r);
+                    return true;
+                }
             }
         }
-        return null;
+        position = Point.Empty;
+        return false;
     }
 }

@@ -8,6 +8,15 @@ public enum Endian
     Big,
 }
 
+/// <summary>The byte order a definition's memory model gives, which overrides that of its tables.</summary>
+public enum MemoryModelEndian
+{
+    /// <summary>It gives none: each table has its own.</summary>
+    None,
+    Little,
+    Big,
+}
+
 public enum TableType
 {
     Table1D,

@@ -80,7 +80,7 @@ public sealed class Car
             throw new NotSupportedException($"{path} was written by a newer version of RaiderLite (format {index.Format}).");
         var revisions = index.Revisions ?? [];
         Validate(path, revisions);
-        return new Car(folder, index.Name ?? Path.GetFileName(folder), index.Definition ?? "", revisions) { _nextNumber = index.NextNumber ?? 0 };
+        return new Car(folder, index.Name ?? Path.GetFileName(folder), index.Definition ?? "", revisions) { _nextNumber = index.NextNumber };
     }
 
     /// <summary>
@@ -127,7 +127,7 @@ public sealed class Car
             Folder = folder,
             Image = imageName,
             Created = created,
-            Parent = parent?.Number,
+            Parent = parent == null ? Revision.NoParent : parent.Number,
             Label = label,
         };
         SafeFile.WriteAllBytes(revision.ImagePath, image);
@@ -140,7 +140,7 @@ public sealed class Car
 
     public Revision? Get(int number) => _revisions.Find(r => r.Number == number);
 
-    public Revision? ParentOf(Revision revision) => revision.Parent is int p ? Get(p) : null;
+    public Revision? ParentOf(Revision revision) => revision.Parent == Revision.NoParent ? null : Get(revision.Parent);
 
     public IReadOnlyList<Revision> ChildrenOf(Revision revision) => _revisions.Where(r => r.Parent == revision.Number).ToList();
 
@@ -178,13 +178,15 @@ public sealed class Car
     /// Creates a revision based on <paramref name="parent"/>: a new folder with a copy of the
     /// parent's image, named <c>yyyyMMdd-car-number</c> with the parent image's extension.
     /// </summary>
-    public Revision NewRevision(Revision parent, string label, DateTime? created = null)
+    public Revision NewRevision(Revision parent, string label) => NewRevision(parent, label, DateTime.Now);
+
+    /// <inheritdoc cref="NewRevision(Revision, string)"/>
+    public Revision NewRevision(Revision parent, string label, DateTime created)
     {
         CheckOwn(parent);
-        var when = created ?? DateTime.Now;
         int number = NextNumber();
-        var imageName = $"{when:yyyyMMdd}-{Slug(Name)}-{number:000}{Path.GetExtension(parent.Image)}";
-        var revision = AddRevision(parent, label, when, File.ReadAllBytes(parent.ImagePath), imageName);
+        var imageName = $"{created:yyyyMMdd}-{Slug(Name)}-{number:000}{Path.GetExtension(parent.Image)}";
+        var revision = AddRevision(parent, label, created, File.ReadAllBytes(parent.ImagePath), imageName);
         Save();
         return revision;
     }
@@ -245,7 +247,7 @@ public sealed class Car
             if (Lineage(parent).Contains(revision))
                 throw new InvalidOperationException($"{revision} can't be based on its own descendant {parent}.");
         }
-        revision.Parent = parent?.Number;
+        revision.Parent = parent == null ? Revision.NoParent : parent.Number;
         Save();
     }
 
@@ -374,7 +376,7 @@ public sealed class Car
             Name = Name,
             Definition = Definition,
             // Only needed once the highest number was deleted.
-            NextNumber = _nextNumber > (_revisions.Count == 0 ? 0 : _revisions.Max(r => r.Number) + 1) ? _nextNumber : null,
+            NextNumber = _nextNumber > (_revisions.Count == 0 ? 0 : _revisions.Max(r => r.Number) + 1) ? _nextNumber : 0,
             Revisions = _revisions,
         };
         SafeFile.WriteAllText(IndexPath, JsonSerializer.Serialize(index, JsonOptions) + Environment.NewLine);
@@ -458,6 +460,8 @@ public sealed class Car
         var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var r in revisions)
         {
+            if (r.Number < 0)
+                throw new InvalidDataException($"{path}: {r.Number} is not a revision number.");
             if (!numbers.Add(r.Number))
                 throw new InvalidDataException($"{path}: revision {r.Number} appears twice.");
             if (!IsPlainName(r.Folder) || !folders.Add(r.Folder))
@@ -471,9 +475,9 @@ public sealed class Car
         foreach (var r in revisions)
         {
             var seen = new HashSet<int>();
-            for (int? n = r.Number; n is int k && byNumber.TryGetValue(k, out var current); n = current.Parent)
+            for (int n = r.Number; byNumber.TryGetValue(n, out var current); n = current.Parent)
             {
-                if (!seen.Add(k))
+                if (!seen.Add(n))
                     throw new InvalidDataException($"{path}: revision {r.Number}'s parents form a loop.");
             }
         }
@@ -484,7 +488,20 @@ public sealed class Car
         public int Format { get; set; }
         public string? Name { get; set; }
         public string? Definition { get; set; }
-        public int? NextNumber { get; set; }
+        /// <summary>0, which isn't written, if the highest number says it all.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        [JsonConverter(typeof(NullIsZero))]
+        public int NextNumber { get; set; }
         public List<Revision>? Revisions { get; set; }
+    }
+
+    private sealed class NullIsZero : JsonConverter<int>
+    {
+        public override bool HandleNull => true;
+
+        public override int Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+            reader.TokenType == JsonTokenType.Null ? 0 : reader.GetInt32();
+
+        public override void Write(Utf8JsonWriter writer, int value, JsonSerializerOptions options) => writer.WriteNumberValue(value);
     }
 }

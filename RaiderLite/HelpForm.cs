@@ -414,7 +414,7 @@ public sealed class HelpForm : Form
         var link = e.LinkText ?? "";
         if (Library.Resolve(link, _current?.Topic) == null && _current != null)
         {
-            var targets = _current.Topic.AllRuns().Where(r => r.Link != null && r.Text == link).Select(r => r.Link!).Distinct().ToList();
+            var targets = _current.Topic.AllRuns().Where(r => r.Text == link).Select(r => r.Link).OfType<string>().Distinct().ToList();
             if (targets.Count >= 1)
                 link = targets[0];
         }

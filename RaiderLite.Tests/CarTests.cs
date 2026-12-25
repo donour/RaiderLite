@@ -37,7 +37,7 @@ public sealed class CarTests : IDisposable
         var car = NewCar();
         var stock = Assert.Single(car.Revisions);
         Assert.Equal(0, stock.Number);
-        Assert.Null(stock.Parent);
+        Assert.Equal(Revision.NoParent, stock.Parent);
         Assert.Equal("000 2025-07-24 Stock", stock.Folder);
         Assert.Equal("STOCK_TAB.cpt", stock.Image);
         Assert.Equal(new DateTime(2025, 7, 24, 12, 34, 56), stock.Created);
@@ -54,7 +54,7 @@ public sealed class CarTests : IDisposable
         var car = Car.Create(CarFolder, " 2011 Evora NA ", "T6-V00BU", image, "tuned.bin", new DateTime(2026, 3, 1, 9, 30, 15, 250), "Dealer  tune");
         var first = Assert.Single(car.Revisions);
         Assert.Equal(0, first.Number);
-        Assert.Null(first.Parent);
+        Assert.Equal(Revision.NoParent, first.Parent);
         Assert.Equal("Dealer tune", first.Label);
         Assert.Equal("000 2026-03-01 Dealer tune", first.Folder);
         Assert.Equal("tuned.bin", first.Image);
@@ -329,11 +329,42 @@ public sealed class CarTests : IDisposable
     [InlineData("""{ "format": 1, "revisions": [ { "number": 0, "folder": "a", "image": "x" }, { "number": 0, "folder": "b", "image": "x" } ] }""", typeof(InvalidDataException))]
     [InlineData("""{ "format": 1, "revisions": [ { "number": 1, "folder": "a", "image": "x", "parent": 2 }, { "number": 2, "folder": "b", "image": "x", "parent": 1 } ] }""", typeof(InvalidDataException))]
     [InlineData("""{ "format": 1, "revisions": [ null ] }""", typeof(InvalidDataException))]
+    [InlineData("""{ "format": 1, "revisions": [ { "number": -1, "folder": "a", "image": "x" } ] }""", typeof(InvalidDataException))]
+    [InlineData("""{ "format": 1, "revisions": [ { "number": 0, "folder": "a", "image": "x", "parent": "none" } ] }""", typeof(InvalidDataException))]
     public void RefusesBadIndexes(string json, Type expected)
     {
         Directory.CreateDirectory(CarFolder);
         File.WriteAllText(Path.Combine(CarFolder, "car.json"), json);
         Assert.Throws(expected, () => Car.Open(CarFolder));
+    }
+
+    [Fact]
+    public void TheIndexLeavesOutWhatThereIsNot()
+    {
+        var car = NewCar();
+        car.NewRevision(car.Revisions[0], "a");
+        string Json() => File.ReadAllText(Path.Combine(CarFolder, "car.json"));
+        // Stock has no parent; the parent of 001 is 0, which is written.
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(Json(), "\"parent\""));
+        Assert.Contains("\"parent\": 0", Json());
+        Assert.DoesNotContain("nextNumber", Json());
+
+        car.DeleteRevision(car.Revisions[1]);
+        Assert.DoesNotContain("\"parent\"", Json());
+        Assert.Contains("\"nextNumber\": 2", Json());
+        var reopened = Car.Open(CarFolder);
+        Assert.Equal(2, reopened.NewRevision(reopened.Revisions[0], "b").Number);
+    }
+
+    [Fact]
+    public void NullsInTheIndexMeanNone()
+    {
+        Directory.CreateDirectory(CarFolder);
+        File.WriteAllText(Path.Combine(CarFolder, "car.json"),
+            """{ "format": 1, "nextNumber": null, "revisions": [ { "number": 0, "folder": "a", "image": "x", "parent": null }, { "number": 1, "folder": "b", "image": "x", "parent": 0 } ] }""");
+        var car = Car.Open(CarFolder);
+        Assert.Equal(Revision.NoParent, car.Revisions[0].Parent);
+        Assert.Equal(car.Revisions[0], car.ParentOf(car.Revisions[1]));
     }
 
     [Fact]

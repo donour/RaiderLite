@@ -34,7 +34,7 @@ public sealed class SetCrcForm : DialogBase
         AutoSize = true;
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
         OkButton.Text = "Update";
-        ((Button)CancelButton!).Text = "Close";
+        DismissButton.Text = "Close";
 
         var layout = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Padding = new Padding(10) };
         void Row(string label, Control control)
@@ -78,7 +78,7 @@ public sealed class SetCrcForm : DialogBase
         _region.Enabled = regions.Count > 1;
         _region.SelectedIndex = 0;
         // The CRC the image already claims to have is the one the ECU expects.
-        if (_checked.StoredCrc(rom) is { } stored)
+        if (_checked.TryReadStoredCrc(rom, out ushort stored))
             _desired.Text = Hex(stored);
 
         _pair.Items.AddRange([.. CrcSetter.UnusedPairs(rom), ManualEntry]);
@@ -111,11 +111,12 @@ public sealed class SetCrcForm : DialogBase
 
     private void Recalculate()
     {
-        var region = (CrcRegion)_region.SelectedItem!;
+        if (_region.SelectedItem is not CrcRegion region)
+            return;
         _plan = null;
         _done.Visible = false;
         _current.Text = $"{Hex(Crc16.Compute(_rom.Binary.AsSpan(region.Start, region.Length)))} (CRC-16/ARC)";
-        _cvn.Text = _checked.StoredCrc(_rom) is { } stored ? $"{Hex(stored)} (stored at {Hex(_checked.StoredAt!.Value)})" : "not in the definition";
+        _cvn.Text = _checked.TryReadStoredCrc(_rom, out ushort stored) ? $"{Hex(stored)} (stored at {Hex(_checked.StoredAt)})" : "not in the definition";
 
         string? error = null;
         if (!HexUtil.TryHexToInt(_address.Text, out int address) || address < 0)

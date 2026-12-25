@@ -90,8 +90,8 @@ public sealed partial class MainForm
         if (parentRom != null)
             CommitTyping(parentRom);
 
-        // The unsaved image of the parent and the rom it came from, when they go into the new revision.
-        (byte[] Image, Rom From)? carried = null;
+        // The parent's image with its unsaved changes, when they go into the new revision.
+        byte[]? carried = null;
         if (parentRom is { IsDirty: true })
         {
             var save = new TaskDialogButton($"&Save them in {parent.Number:000} first");
@@ -116,7 +116,7 @@ public sealed partial class MainForm
             }
             else if (answer == carry)
             {
-                carried = ((byte[])parentRom.PrepareForSave(out _).Clone(), parentRom);
+                carried = [.. parentRom.PrepareForSave(out _)];
             }
             else
             {
@@ -128,11 +128,11 @@ public sealed partial class MainForm
         try
         {
             revision = car.NewRevision(parent, dialog.RevisionLabel);
-            if (carried is { } c)
+            if (carried != null && parentRom != null)
             {
-                SafeFile.WriteAllBytes(revision.ImagePath, c.Image);
+                SafeFile.WriteAllBytes(revision.ImagePath, carried);
                 car.ImageSaved(revision);
-                SuggestNotes(revision, c.From);
+                SuggestNotes(revision, parentRom);
             }
             if (dialog.Note.Length > 0)
                 car.WriteNotes(revision, dialog.Note + Environment.NewLine + car.ReadNotes(revision));
@@ -271,7 +271,7 @@ public sealed partial class MainForm
         var errors = new List<string>();
         var match = FindDefinitionMatches(AppSettings.Current.DefinitionFiles.ToList(), image, errors).FirstOrDefault();
         UseWaitCursor = false;
-        if (match.Info == null)
+        if (match == null)
         {
             MessageBox.Show(this, $"No definition in the definition list matches {Path.GetFileName(dialog.ImagePath)}. Add its definition with Edit > Definition Manager first." +
                 (errors.Count > 0 ? "\n\n" + string.Join("\n", errors.Take(5)) : ""), caption, MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -326,7 +326,7 @@ public sealed partial class MainForm
     }
 
     /// <summary>The definition with this XML id among the configured definition files (also called off the UI thread).</summary>
-    internal (DefinitionDocument Doc, RomDefinitionInfo Info)? FindDefinition(string xmlId)
+    internal DefinitionMatch? FindDefinition(string xmlId)
     {
         foreach (var path in AppSettings.Current.DefinitionFiles.ToList())
         {
@@ -336,7 +336,7 @@ public sealed partial class MainForm
             {
                 var doc = LoadDefinition(path);
                 if (doc.FindByXmlId(xmlId) is { } info)
-                    return (doc, info);
+                    return new DefinitionMatch(doc, info);
             }
             catch (DefinitionException)
             {

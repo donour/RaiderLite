@@ -176,18 +176,21 @@ internal sealed class SurfaceView
     public PlotHit? HitTest(PointF location)
     {
         float best = (10 * scale) * (10 * scale);
-        (PointF P, int I, int J)? hit = null;
+        int nearest = -1;
         // Later points are nearer the viewer in most views; prefer them on ties.
-        foreach (var pt in _points)
+        for (int k = 0; k < _points.Count; k++)
         {
-            float dx = pt.P.X - location.X, dy = pt.P.Y - location.Y;
+            float dx = _points[k].P.X - location.X, dy = _points[k].P.Y - location.Y;
             float d = dx * dx + dy * dy;
             if (d <= best)
             {
                 best = d;
-                hit = pt;
+                nearest = k;
             }
         }
-        return hit is { } h ? new PlotHit(data.Cells[h.I, h.J], h.P, PlotText.Readout(data, h.I, h.J)) : null;
+        if (nearest < 0)
+            return null;
+        var (at, i, j) = _points[nearest];
+        return new PlotHit(data.Cells[i, j], at, PlotText.Readout(data, i, j));
     }
 }

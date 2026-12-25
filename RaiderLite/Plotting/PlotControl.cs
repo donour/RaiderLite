@@ -22,7 +22,9 @@ public sealed class PlotControl : Control
     private LinesView? _lines;
     private SurfaceView? _surface;
     private PlotHit? _hover;
-    private Point? _dragFrom;
+    /// <summary>Whether the left button went down on the surface, and where the mouse was last since.</summary>
+    private bool _pressed;
+    private Point _dragFrom;
     private bool _dragged;
     private bool _failed;
     private bool _surfaceMode;
@@ -306,6 +308,7 @@ public sealed class PlotControl : Control
         base.OnMouseDown(e);
         if (e.Button == MouseButtons.Left && _surface != null)
         {
+            _pressed = true;
             _dragFrom = e.Location;
             _dragged = false;
         }
@@ -314,15 +317,15 @@ public sealed class PlotControl : Control
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
-        if (_dragFrom is { } from && e.Button == MouseButtons.Left && _surface != null)
+        if (_pressed && e.Button == MouseButtons.Left && _surface != null)
         {
             // Small jitters while pressing still count as a click: rotate only once the mouse really moves.
-            _dragged |= Math.Abs(e.X - from.X) > 2 || Math.Abs(e.Y - from.Y) > 2;
+            _dragged |= Math.Abs(e.X - _dragFrom.X) > 2 || Math.Abs(e.Y - _dragFrom.Y) > 2;
             if (!_dragged)
                 return;
             // Orbit: horizontal drag turns, vertical drag tilts.
-            Camera.Yaw += (e.X - from.X) * 0.5;
-            Camera.Pitch += (e.Y - from.Y) * 0.4;
+            Camera.Yaw += (e.X - _dragFrom.X) * 0.5;
+            Camera.Pitch += (e.Y - _dragFrom.Y) * 0.4;
             _dragFrom = e.Location;
             _hover = null;
             Invalidate();
@@ -342,7 +345,7 @@ public sealed class PlotControl : Control
         base.OnMouseUp(e);
         // A press that turned into a rotation is not a click, even if it ends on a point.
         bool dragged = _dragged;
-        _dragFrom = null;
+        _pressed = false;
         _dragged = false;
         if (e.Button == MouseButtons.Left && !dragged && HitTest(e.Location) is { } hit)
             CellClicked?.Invoke(this, hit.Cell);

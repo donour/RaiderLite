@@ -102,9 +102,12 @@ RaiderLite.slnx
 3. Checksums, compare, undo stack, properties dialogs, settings/definition manager. — done (first pass)
 
 ## Status / notes
-- `dotnet test` runs 415 tests, all self-contained (inline definitions and synthetic images), so they
+- `dotnet test` runs 434 tests, all self-contained (inline definitions and synthetic images), so they
   run the same locally and on GitHub Actions.
-- Settings live in `%APPDATA%\RaiderLite\settings.json`; `RAIDERLITE_SETTINGS` overrides the path.
+- Settings live in `%APPDATA%\RaiderLite\settings.json`; `RAIDERLITE_SETTINGS` overrides the path. A setting
+  that isn't valid gets its default (`TolerantJson`), and the file as it was is kept as `settings.damaged.json`.
+- No `Nullable<T>` and no `!` in the app and Core: "none" is a named value (`Revision.NoParent`,
+  `Rectangle.Empty`) or a `Try…` method. `string?` and other nullable references stay, for the compiler's checks.
 - Image paths passed on the command line (or dropped on the window) are opened.
 - Deliberate deviations from RomRaider (bug fixes): a `<scaling base=...>` without `to_byte` keeps the
   base's to_byte; the table-name address lookup isn't applied to axes; masked writes honour little-endian;

@@ -127,9 +127,9 @@ public static class ByteCodec
     /// Float byte order. RomRaider ignores the table's own endian for floats unless the
     /// memory model specifies one: legacy definitions marked big-endian floats as "little".
     /// </summary>
-    private static bool FloatIsLittle(Endian? memModelEndian) => memModelEndian == Endian.Little;
+    private static bool FloatIsLittle(MemoryModelEndian memModelEndian) => memModelEndian == MemoryModelEndian.Little;
 
-    public static float ReadFloat(byte[] input, int address, Endian? memModelEndian)
+    public static float ReadFloat(byte[] input, int address, MemoryModelEndian memModelEndian)
     {
         CheckRange(input, address, 4);
         var span = input.AsSpan(address, 4);
@@ -138,7 +138,7 @@ public static class ByteCodec
             : BinaryPrimitives.ReadSingleBigEndian(span);
     }
 
-    public static byte[] EncodeFloat(float value, Endian? memModelEndian)
+    public static byte[] EncodeFloat(float value, MemoryModelEndian memModelEndian)
     {
         var b = new byte[4];
         if (FloatIsLittle(memModelEndian))

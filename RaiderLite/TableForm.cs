@@ -28,7 +28,8 @@ public sealed class TableForm : TableEditorForm
     private const int GraphGap = 6;
     private GraphPane? _graph;
     private bool _graphVisible;
-    private Size? _sizeBeforeGraph;
+    /// <summary>The size to return to when the graph is hidden; empty if there is none.</summary>
+    private Size _sizeBeforeGraph;
     private readonly ToolStripMenuItem _graphMenuItem = new("&Graph") { ShortcutKeyDisplayString = "Ctrl+G" };
     private readonly List<(ButtonBase Button, PresetEntry Entry)> _presetButtons = [];
     private readonly Label? _rawBytesLabel;
@@ -498,12 +499,12 @@ public sealed class TableForm : TableEditorForm
                 int height = Math.Max(ClientSize.Height, Math.Min(RequiredClientHeight(width), Math.Max(150, max.Height - 20)));
                 ClientSize = new Size(width, height);
             }
-            else if (_sizeBeforeGraph is { } before)
+            else if (!_sizeBeforeGraph.IsEmpty)
             {
-                ClientSize = before;
+                ClientSize = _sizeBeforeGraph;
             }
             if (!show)
-                _sizeBeforeGraph = null;
+                _sizeBeforeGraph = Size.Empty;
             KeepInView();
         }
         _content.PerformLayout();
@@ -514,7 +515,7 @@ public sealed class TableForm : TableEditorForm
     /// <summary>Selects a cell in the grid (when its point is clicked in the graph).</summary>
     private void SelectCell(DataCell cell)
     {
-        if (_grid?.FindCell(cell) is not { } pos)
+        if (_grid == null || !_grid.TryFindCell(cell, out var pos))
             return;
         _grid.ClearSelection();
         _grid.CurrentCell = _grid.Rows[pos.Y].Cells[pos.X];
@@ -779,26 +780,31 @@ public sealed class TableForm : TableEditorForm
             _main.Toolbar.Bind(this);
     }
 
-    /// <summary>Bounds to open at (the table's remembered window), or null to fit the table.</summary>
+    /// <summary>Bounds to open at (the table's remembered window), or empty to fit the table.</summary>
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
-    public Rectangle? InitialBounds { get; set; }
+    public Rectangle InitialBounds { get; set; }
 
-    private Rectangle? _boundsBeforeFit;
+    /// <summary>Empty when there is no size to return to.</summary>
+    private Rectangle _boundsBeforeFit;
     private Rectangle _fittedBounds;
 
     protected override void OnLoad(EventArgs e)
     {
         base.OnLoad(e);
         // MDI applies a default size and position when the child is shown, so size here.
-        if (InitialBounds is { } bounds && _scalar != null)
+        if (InitialBounds.IsEmpty)
         {
-            // The scalar window has a fixed size: only its position is remembered.
-            Location = bounds.Location;
             SizeToContent();
         }
-        else if (InitialBounds is { } saved)
+        else if (_scalar != null)
         {
-            Bounds = saved;
+            // The scalar window has a fixed size: only its position is remembered.
+            Location = InitialBounds.Location;
+            SizeToContent();
+        }
+        else
+        {
+            Bounds = InitialBounds;
             // Tables of one or two rows (1D/2D) are only ever as tall as their rows: never restore one
             // shorter than that, e.g. a remembered height that left no room for the scrollbar.
             if (_grid is { RowCount: <= 2 })
@@ -808,10 +814,6 @@ public sealed class TableForm : TableEditorForm
                     ClientSize = new Size(ClientSize.Width, needed);
             }
             KeepInView();
-        }
-        else
-        {
-            SizeToContent();
         }
     }
 
@@ -823,10 +825,10 @@ public sealed class TableForm : TableEditorForm
             WindowState = FormWindowState.Normal;
             return;
         }
-        if (_boundsBeforeFit is { } previous && Bounds == _fittedBounds)
+        if (!_boundsBeforeFit.IsEmpty && Bounds == _fittedBounds)
         {
-            Bounds = previous;
-            _boundsBeforeFit = null;
+            Bounds = _boundsBeforeFit;
+            _boundsBeforeFit = Rectangle.Empty;
             KeepInView();
             return;
         }
@@ -853,9 +855,8 @@ public sealed class TableForm : TableEditorForm
         {
             // Start on the first data cell.
             var first = Table.DataCells.FirstOrDefault();
-            var pos = first != null ? _grid.FindCell(first) : null;
-            if (pos is { } p)
-                _grid.CurrentCell = _grid.Rows[p.Y].Cells[p.X];
+            if (first != null && _grid.TryFindCell(first, out var pos))
+                _grid.CurrentCell = _grid.Rows[pos.Y].Cells[pos.X];
             _grid.Focus();
         }
     }

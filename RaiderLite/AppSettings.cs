@@ -40,6 +40,14 @@ public sealed class AppSettings
 
     public static AppSettings Current { get; private set; } = new();
 
+    /// <summary>Whether the settings file has something that was neither read nor copied, so it must be left as it is.</summary>
+    private static bool _keepFile;
+
+    // What the Settings window allows; a value outside these in the file isn't used.
+    public const int MinCellWidth = 24, MaxCellWidth = 200;
+    public const int MinCellHeight = 14, MaxCellHeight = 60;
+    public const int MaxTableGroupThreshold = 1000;
+
     // Files and folders
     public List<string> DefinitionFiles { get; set; } = [];
     public List<string> RecentFiles { get; set; } = [];
@@ -114,26 +122,109 @@ public sealed class AppSettings
     /// <summary>Where the help window was last closed; empty for the default placement.</summary>
     public Rectangle HelpWindowBounds { get; set; }
 
-    public static void Load()
+    /// <summary>
+    /// Reads the settings file. A setting it can't use gets its default, and the file as it was is
+    /// copied, as the next save replaces it. Returns what to tell the user; empty if all is well.
+    /// </summary>
+    public static string Load()
+    {
+        var problem = "";
+        _keepFile = false;
+        try
+        {
+            Current = Read(File.ReadAllText(SettingsPath), out var ignored);
+            if (ignored.Count > 0)
+            {
+                problem = $"Some settings in {SettingsPath} aren't valid, so their defaults are used:\n\n" +
+                    string.Join("\n", ignored.Select(name => "    " + name)) + "\n\n" + KeepCopy();
+            }
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            // Not saved yet.
+            Current = new AppSettings();
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+        {
+            Current = new AppSettings();
+            problem = $"The settings file {SettingsPath} is damaged, so the default settings are used and the definition list is empty.\n\n{KeepCopy()}";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Current = new AppSettings();
+            _keepFile = true;
+            problem = $"The settings file couldn't be opened, so the default settings are used this time. Changes to them won't be saved.\n\n{ex.Message}";
+        }
+        Current.ApplyToCore();
+        return problem;
+    }
+
+    private static AppSettings Read(string text, out List<string> ignored)
+    {
+        var names = new List<string>();
+        var settings = TolerantJson.Read(text, [nameof(DefinitionFiles), nameof(RecentFiles), nameof(TableWindows)],
+            json => JsonSerializer.Deserialize<AppSettings>(json, JsonOptions) ?? new AppSettings(), names);
+
+        var defaults = new AppSettings();
+        if (settings.UserLevel < 1 || settings.UserLevel > UserLevelNames.Length)
+        {
+            settings.UserLevel = defaults.UserLevel;
+            names.Add(nameof(UserLevel));
+        }
+        if (settings.CellWidth is < MinCellWidth or > MaxCellWidth)
+        {
+            settings.CellWidth = defaults.CellWidth;
+            names.Add(nameof(CellWidth));
+        }
+        if (settings.CellHeight is < MinCellHeight or > MaxCellHeight)
+        {
+            settings.CellHeight = defaults.CellHeight;
+            names.Add(nameof(CellHeight));
+        }
+        if (settings.TableGroupThreshold is < TableTreeGrouping.MinThreshold or > MaxTableGroupThreshold)
+        {
+            settings.TableGroupThreshold = defaults.TableGroupThreshold;
+            names.Add(nameof(TableGroupThreshold));
+        }
+        if (!double.IsFinite(settings.MultiplyFactor))
+        {
+            settings.MultiplyFactor = defaults.MultiplyFactor;
+            names.Add(nameof(MultiplyFactor));
+        }
+        ignored = names;
+        return settings;
+    }
+
+    /// <summary>Copies the settings file next to itself. Returns what to tell the user about it.</summary>
+    private static string KeepCopy()
     {
         try
         {
-            if (File.Exists(SettingsPath))
-                Current = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(SettingsPath), JsonOptions) ?? new AppSettings();
+            var original = File.ReadAllBytes(SettingsPath);
+            var name = Path.GetFileNameWithoutExtension(SettingsPath);
+            var copy = Path.Combine(SettingsDirectory, $"{name}.damaged.json");
+            // Earlier copies are kept: they may have what this one lacks.
+            for (int n = 2; File.Exists(copy) && !File.ReadAllBytes(copy).AsSpan().SequenceEqual(original); n++)
+                copy = Path.Combine(SettingsDirectory, $"{name}.damaged-{n}.json");
+            if (!File.Exists(copy))
+                SafeFile.WriteAllBytes(copy, original);
+            return $"The file as it was is kept in {copy}.";
         }
-        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Current = new AppSettings();
+            _keepFile = true;
+            return $"The file couldn't be copied, so it is left as it is, and changes to the settings won't be saved this time.\n\n{ex.Message}";
         }
-        Current.ApplyToCore();
     }
 
     public void Save()
     {
+        if (_keepFile)
+            return;
         try
         {
             Directory.CreateDirectory(SettingsDirectory);
-            File.WriteAllText(SettingsPath, JsonSerializer.Serialize(this, JsonOptions));
+            SafeFile.WriteAllText(SettingsPath, JsonSerializer.Serialize(this, JsonOptions));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -160,10 +251,11 @@ public sealed class AppSettings
 
     private const int MaxRememberedTableWindows = 400;
 
-    public Rectangle? GetTableWindow(string key)
+    /// <summary>A window's remembered bounds; empty if there are none.</summary>
+    public Rectangle GetTableWindow(string key)
     {
         if (!TableWindows.TryGetValue(key, out var text))
-            return null;
+            return Rectangle.Empty;
         var parts = text.Split(',');
         if (parts.Length == 4 && parts.All(p => int.TryParse(p, out _)))
         {
@@ -171,15 +263,15 @@ public sealed class AppSettings
             if (v[2] > 0 && v[3] > 0)
                 return new Rectangle(v[0], v[1], v[2], v[3]);
         }
-        return null;
+        return Rectangle.Empty;
     }
 
-    /// <summary>Remembers a window's bounds, or with null forgets them.</summary>
-    public void SetTableWindow(string key, Rectangle? remembered)
+    public void ForgetTableWindow(string key) => TableWindows.Remove(key);
+
+    public void SetTableWindow(string key, Rectangle bounds)
     {
+        // Last again, as the latest.
         TableWindows.Remove(key);
-        if (remembered is not { } bounds)
-            return;
         TableWindows[key] = $"{bounds.X},{bounds.Y},{bounds.Width},{bounds.Height}";
         // Keep the file small: drop the oldest entries (insertion order) beyond the cap.
         while (TableWindows.Count > MaxRememberedTableWindows)
@@ -192,8 +284,20 @@ public sealed class AppSettings
     {
         public override Color Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
-            var s = reader.GetString();
-            return string.IsNullOrEmpty(s) ? Color.Empty : ColorTranslator.FromHtml(s);
+            var text = reader.TokenType == JsonTokenType.String ? reader.GetString() : "";
+            try
+            {
+                var color = ColorTranslator.FromHtml(text ?? "");
+                // "#12" gives a transparent one.
+                if (color.A == byte.MaxValue)
+                    return color;
+            }
+            catch (Exception ex) when (ex is ArgumentException or FormatException or OverflowException)
+            {
+                // Not a colour.
+            }
+            // Without a message, so that the serializer adds where in the file it is.
+            throw new JsonException();
         }
 
         public override void Write(Utf8JsonWriter writer, Color value, JsonSerializerOptions options) =>
