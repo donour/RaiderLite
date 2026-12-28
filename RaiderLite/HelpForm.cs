@@ -75,7 +75,7 @@ public sealed class HelpForm : Form
         Text = "RaiderLite Help";
         Font = UiFonts.Regular;
         ShowIcon = true;
-        Icon = SystemIcons.Application;
+        Icon = AppIcon.Value;
         MinimumSize = new Size(LogicalToDeviceUnits(560), LogicalToDeviceUnits(360));
         PlaceWindow();
 

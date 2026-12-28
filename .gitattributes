@@ -4,3 +4,5 @@
 *.csproj text
 *.slnx text
 *.md text
+*.ico binary
+*.svg text

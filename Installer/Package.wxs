@@ -27,6 +27,10 @@
     <!-- There is no maintenance UI, so hide "Change" in Installed Apps (Repair and Uninstall remain). -->
     <Property Id="ARPNOMODIFY" Value="1" />
 
+    <!-- The icon shown for RaiderLite in Installed Apps. -->
+    <Icon Id="RaiderLite.ico" SourceFile="$(sys.SOURCEFILEDIR)..\RaiderLite\RaiderLite.ico" />
+    <Property Id="ARPPRODUCTICON" Value="RaiderLite.ico" />
+
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="RaiderLite">
         <Files Include="$(var.PublishDir)**" />
