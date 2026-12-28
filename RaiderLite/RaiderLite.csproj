@@ -14,6 +14,11 @@
     <EmbeddedResource Include="Help\*.md" LogicalName="Help/%(Filename)%(Extension)" />
   </ItemGroup>
 
+  <!-- The app icon: the executable's own icon, and embedded so windows can use every size in it. -->
+  <ItemGroup>
+    <EmbeddedResource Include="RaiderLite.ico" LogicalName="RaiderLite.ico" />
+  </ItemGroup>
+
   <!-- Ship the GPL text next to the executable (and so in the installer). -->
   <ItemGroup>
     <None Include="..\LICENSE" Link="LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
@@ -25,6 +30,7 @@
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationIcon>RaiderLite.ico</ApplicationIcon>
   </PropertyGroup>
 
 </Project>

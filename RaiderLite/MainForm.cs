@@ -54,7 +54,7 @@ public sealed partial class MainForm : Form
         Font = UiFonts.Regular;
         AllowDrop = true;
         KeyPreview = true;
-        Icon = SystemIcons.Application;
+        Icon = AppIcon.Value;
 
         Toolbar = new RibbonBar(this);
         BuildMenu();
